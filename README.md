@@ -83,6 +83,10 @@ python -m http.server 7996 --bind 127.0.0.1
 - Each Map print export is capped at 2 500 tiles (300 for OpenStreetMap tiles, 400 for OpenTopoMap). Above that, the tile zoom is lowered and the panel says so.
 - Check each provider's terms before using an export in client work.
 
+## Licence
+
+Mapsmith is free software under the [GNU General Public License v3.0](LICENSE): you can use, change and share it, and a changed version you share or host must be released under the same licence with its source. The map tiles are not covered by this licence: they stay under each provider's terms.
+
 ---
 
 If Mapsmith is useful to you, you can [buy me a coffee](https://buymeacoffee.com/agheysari).
