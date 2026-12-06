@@ -1,3 +1,5 @@
+<img src="favicon.svg" alt="Mapsmith icon" width="96" height="96" align="right">
+
 # Mapsmith: Map print and Map export
 
 Run it in the browser: **https://agheysari.github.io/mapsmith/**

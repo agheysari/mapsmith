@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Mapsmith</title>
+  <rect width="64" height="64" rx="14" fill="#13242e"/>
+  <path d="M10 17 23 12 41 17 54 12V47L41 52 23 47 10 52Z" fill="#fbfbf2"/>
+  <path d="M23 12 41 17V52L23 47Z" fill="#e6e2cb"/>
+  <path d="M12 39C18 33 24 41 31 35S45 27 52 32" fill="none" stroke="#1f5fa8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M12 46C19 42 26 48 33 43S46 37 52 40" fill="none" stroke="#1f5fa8" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+  <rect x="18" y="20" width="24" height="17" rx="1.5" fill="none" stroke="#ff7a00" stroke-width="3.5"/>
+</svg>
