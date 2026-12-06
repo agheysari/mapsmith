@@ -55,7 +55,7 @@ Two browser tools for making maps from online tile sources. They share one list 
 - A tile missing at the chosen zoom is filled from up to 4 zoom levels above.
 - Click a panel heading to collapse or expand that section. Drag the divider to resize the panel, double-click it to reset, or use the arrow keys when it has focus.
 - Settings, including API keys, are saved in the browser's localStorage. Reset settings restores the defaults and keeps API keys.
-- After a file is saved, a note under the export button shows a Buy Me a Coffee button. × hides it until the next save; "Don't show this again" turns it off in that browser. The button image is loaded from Buy Me a Coffee only when the note is shown.
+- A Buy Me a Coffee button sits above the footer of each page. After a file is saved, a note under the export button shows the button again; × hides the note until the next save, and "Don't show this again" turns it off in that browser. The button image is loaded from Buy Me a Coffee.
 
 ## API keys
 

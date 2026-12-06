@@ -75,6 +75,7 @@ progress{width:100%;height:10px;margin-top:10px;accent-color:var(--acc)}
 body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 @media(max-width:760px){body{overflow:auto}.app{grid-template-columns:minmax(0,1fr);height:auto}#map{height:62vh}.split{display:none}.panel{border-left:0;border-top:1px solid var(--rule)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.bmc{margin-top:24px;padding:12px 14px;border:1px solid var(--rule);border-radius:8px;background:var(--field);font-size:14px;color:var(--mut)}.bmc p{margin:0 0 10px}.bmc a{display:inline-block;line-height:0}.bmc img{height:40px;width:auto}
 </style>
 </head>
 <body>
@@ -153,6 +154,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   <p id="status" class="read num" role="status"></p>
   <p class="read">All formats are in Web Mercator (EPSG:3857), the projection of the tiles, so the tiles are copied without resampling. To open a file in a phone app such as Avenza Maps, open it from the phone’s Files app or share it to the app. The PDF and zipped JPG are much smaller than the GeoTIFF, which is lossless. GeoPackage and MBTiles hold tiles at the chosen zoom and each lower zoom down to the one selected.</p>
   <p class="read">Map data and imagery belong to their providers, as credited on the map, and each provider’s terms of use apply to your downloads. Please review them before any commercial use.</p>
+  <div class="bmc"><p>Mapsmith is free. If it’s useful to you, you can buy me a coffee.</p><a href="https://buymeacoffee.com/agheysari" target="_blank" rel="noopener"><img alt="Buy me a coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" loading="lazy" width="142" height="40"></a></div>
   <footer class="by"><span>&copy; 2026 <strong>Ali Gheysari, PhD P.Eng.</strong></span><span class="mwl">Made with <svg class="heart" viewBox="0 0 24 24" role="img" aria-label="love"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" fill="#f43f5e" stroke="#f43f5e" stroke-width="2" stroke-linejoin="round"/></svg> in Canada <svg class="flag" viewBox="0 0 9600 4800" role="img" aria-label="Flag of Canada"><path fill="#f00" d="m0 0h2400l99 99h4602l99-99h2400v4800h-2400l-99-99h-4602l-99 99H0z"/><path fill="#fff" d="m2400 0h4800v4800h-4800zm2490 4430-45-863a95 95 0 0 1 111-98l859 151-116-320a65 65 0 0 1 20-73l941-762-212-99a65 65 0 0 1-34-79l186-572-542 115a65 65 0 0 1-73-38l-105-247-423 454a65 65 0 0 1-111-57l204-1052-327 189a65 65 0 0 1-91-27l-332-652-332 652a65 65 0 0 1-91 27l-327-189 204 1052a65 65 0 0 1-111 57l-423-454-105 247a65 65 0 0 1-73 38l-542-115 186 572a65 65 0 0 1-34 79l-212 99 941 762a65 65 0 0 1 20 73l-116 320 859-151a95 95 0 0 1 111 98l-45 863z"/></svg></span></footer>
 </aside>
 </div>
