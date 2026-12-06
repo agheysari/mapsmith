@@ -19,7 +19,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,sans-serif;overflow:hidden}
-.app{--pw:390px;display:grid;grid-template-columns:minmax(0,1fr) 8px var(--pw);height:100vh}
+.app{--pw:460px;display:grid;grid-template-columns:minmax(0,1fr) 8px var(--pw);height:100vh}
 .split{cursor:col-resize;background:var(--rule);position:relative;touch-action:none}
 .split::after{content:"";position:absolute;left:3px;top:50%;width:2px;height:36px;margin-top:-18px;border-radius:1px;background:var(--mut);opacity:.6}
 .split:hover,.split:focus-visible,body.sizing .split{background:var(--acc)}
@@ -259,10 +259,11 @@ const merc={fwd:([lo,la])=>[lo*D2R*RE,RE*Math.log(Math.tan(Math.PI/4+clamp(la,-8
 
 const KEY='mapframe.v1'+(location.hash==='#test'?'.test':'');
 const DEF={preset:'A3',orient:'land',margin:10,rw:254,fw:300,fh:200,dpi:300,crs:'utm',zone:11,south:false,zoneAuto:true,cx:null,cy:0,w:0,rot:0,lock:false,scaleN:25000,src:'esri_img',custom:'',customMax:19,customAttr:'',zMode:'auto',zOff:0,zFix:15,fmt:'pdf',north:true,bar:true,attr:true,neat:true,wld:true,geopdf:true,title:'',fs:1,fname:'',grid:'off',gridSys:'crs',gridInt:'',gkey:'',mtkey:'',
-  barStyle:'alt',barUnits:'m',barPos:'bl',barRatio:true,leg:false,legTitle:'Legend',legPos:'tr',legItems:[],legCrs:true,legScale:true,legSrc:true,legDate:false,legNotes:'',panelW:390,frameCol:'#ff7a00'};
+  barStyle:'alt',barUnits:'m',barPos:'bl',barRatio:true,leg:false,legTitle:'Legend',legPos:'tr',legItems:[],legCrs:true,legScale:true,legSrc:true,legDate:false,legNotes:'',panelW:460,frameCol:'#ff7a00'};
 const HOME=[-114.0719,51.0447];   // Calgary city centre, the default start view
 const S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+if(S.panelW===390)S.panelW=460;   // 390 was the old default width; a width the user dragged to is kept
 if(!SRC[S.src])S.src=DEF.src;
 if(!(PAPERS[S.preset]||RATIOS[S.preset]||S.preset==='free'))S.preset=DEF.preset;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -917,18 +918,18 @@ document.querySelectorAll('.panel h2').forEach(h=>{
 const app=document.querySelector('.app'),split=$('split');
 const setPW=w=>{S.panelW=Math.round(clamp(w,300,Math.max(300,Math.min(900,innerWidth*0.7))));app.style.setProperty('--pw',S.panelW+'px');map.invalidateSize({pan:false})};
 let sizing=null;
-split.addEventListener('pointerdown',e=>{e.preventDefault();sizing={x:e.clientX,w:S.panelW||390};split.setPointerCapture(e.pointerId);document.body.classList.add('sizing')});
+split.addEventListener('pointerdown',e=>{e.preventDefault();sizing={x:e.clientX,w:S.panelW||460};split.setPointerCapture(e.pointerId);document.body.classList.add('sizing')});
 split.addEventListener('pointermove',e=>{if(!sizing)return;setPW(sizing.w+(sizing.x-e.clientX));draw()});
 const endSize=()=>{if(!sizing)return;sizing=null;document.body.classList.remove('sizing');save();refresh()};
 split.addEventListener('pointerup',endSize);split.addEventListener('pointercancel',endSize);
-split.addEventListener('dblclick',()=>{setPW(390);save();refresh()});
-split.addEventListener('keydown',e=>{const d=e.key==='ArrowLeft'?20:e.key==='ArrowRight'?-20:0;if(!d)return;e.preventDefault();setPW((S.panelW||390)+(e.shiftKey?d*4:d));save();draw()});
+split.addEventListener('dblclick',()=>{setPW(460);save();refresh()});
+split.addEventListener('keydown',e=>{const d=e.key==='ArrowLeft'?20:e.key==='ArrowRight'?-20:0;if(!d)return;e.preventDefault();setPW((S.panelW||460)+(e.shiftKey?d*4:d));save();draw()});
 window.addEventListener('resize',()=>{if(S.panelW)setPW(S.panelW)});
 const setFrameCol=c=>{if(/^#[0-9a-f]{6}$/i.test(c)){S.frameCol=c;document.documentElement.style.setProperty('--frame',c)}};
 on('frameCol','input',()=>{setFrameCol($('frameCol').value);save()});
 
 /* ---------- start ---------- */
-setPW(S.panelW||390);setFrameCol(S.frameCol||'#ff7a00');$('frameCol').value=S.frameCol;
+setPW(S.panelW||460);setFrameCol(S.frameCol||'#ff7a00');$('frameCol').value=S.frameCol;
 setBase();renderLeg();
 map.fitBounds(L.latLngBounds(outline(4).map(toLL)),{padding:[70,70]});
 refresh();

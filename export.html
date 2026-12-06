@@ -16,7 +16,7 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,sans-serif;overflow:hidden}
 a{color:var(--acc)}
-.app{--pw:390px;display:grid;grid-template-columns:minmax(0,1fr) 8px var(--pw);height:100vh}
+.app{--pw:460px;display:grid;grid-template-columns:minmax(0,1fr) 8px var(--pw);height:100vh}
 .split{cursor:col-resize;background:var(--rule);position:relative;touch-action:none}
 .split::after{content:"";position:absolute;left:3px;top:50%;width:2px;height:36px;margin-top:-18px;border-radius:1px;background:var(--mut);opacity:.6}
 .split:hover,.split:focus-visible,body.sizing .split{background:var(--acc)}
@@ -181,9 +181,10 @@ const RATIOS={'1:1':1,'4:3':4/3,'3:2':1.5,'16:9':16/9,'2:1':2,A:Math.SQRT2,Lette
 const HOME=[-114.0719,51.0447];   // Calgary, as in Map print
 const DLCAP=6000;                 // tiles per download unless the source sets a lower cap
 const TEST=location.hash==='#test',KEY='mapframe.dl.v1'+(TEST?'.test':'');
-const DEF={box:null,ratio:'free',orient:'land',z:15,src:'esri_img',custom:'',customMax:19,customAttr:'',gkey:'',mtkey:'',fmt:'pdf',jq:'0.88',credit:false,tfmt:'jpg',zDown:3,fname:'',panelW:390,closed:{}};
+const DEF={box:null,ratio:'free',orient:'land',z:15,src:'esri_img',custom:'',customMax:19,customAttr:'',gkey:'',mtkey:'',fmt:'pdf',jq:'0.88',credit:false,tfmt:'jpg',zDown:3,fname:'',panelW:460,closed:{}};
 const S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+if(S.panelW===390)S.panelW=460;   // 390 was the old default width; a width the user dragged to is kept
 // API keys already typed into Map print are reused here.
 try{const o=JSON.parse(localStorage.getItem('mapframe.v1'+(TEST?'.test':''))||'{}');if(!S.gkey&&o.gkey)S.gkey=o.gkey;if(!S.mtkey&&o.mtkey)S.mtkey=o.mtkey}catch(e){}
 if(!SRC[S.src])S.src=DEF.src;
@@ -605,18 +606,18 @@ document.querySelectorAll('.panel h2').forEach(h=>{
 const app=document.querySelector('.app'),split=$('split');
 const setPW=w=>{S.panelW=Math.round(clamp(w,300,Math.max(300,Math.min(900,innerWidth*0.7))));app.style.setProperty('--pw',S.panelW+'px');map.invalidateSize({pan:false})};
 let sizing=null;
-split.addEventListener('pointerdown',e=>{e.preventDefault();sizing={x:e.clientX,w:S.panelW||390};split.setPointerCapture(e.pointerId);document.body.classList.add('sizing')});
+split.addEventListener('pointerdown',e=>{e.preventDefault();sizing={x:e.clientX,w:S.panelW||460};split.setPointerCapture(e.pointerId);document.body.classList.add('sizing')});
 split.addEventListener('pointermove',e=>{if(!sizing)return;setPW(sizing.w+(sizing.x-e.clientX));draw()});
 const endSize=()=>{if(!sizing)return;sizing=null;document.body.classList.remove('sizing');save();draw()};
 split.addEventListener('pointerup',endSize);split.addEventListener('pointercancel',endSize);
-split.addEventListener('dblclick',()=>{setPW(390);save();draw()});
-split.addEventListener('keydown',e=>{const d=e.key==='ArrowLeft'?20:e.key==='ArrowRight'?-20:0;if(!d)return;e.preventDefault();setPW((S.panelW||390)+(e.shiftKey?d*4:d));save();draw()});
+split.addEventListener('dblclick',()=>{setPW(460);save();draw()});
+split.addEventListener('keydown',e=>{const d=e.key==='ArrowLeft'?20:e.key==='ArrowRight'?-20:0;if(!d)return;e.preventDefault();setPW((S.panelW||460)+(e.shiftKey?d*4:d));save();draw()});
 window.addEventListener('resize',()=>{if(S.panelW)setPW(S.panelW)});
 const fc=(()=>{try{return JSON.parse(localStorage.getItem('mapframe.v1')||'{}').frameCol}catch(e){}})();
 if(/^#[0-9a-f]{6}$/i.test(fc||''))document.documentElement.style.setProperty('--frame',fc);   // same frame colour as Map print
 
 /* ---------- start ---------- */
-setPW(S.panelW||390);
+setPW(S.panelW||460);
 map.fitBounds(boxLL(),{padding:[60,60],animate:false});
 setBase().then(refresh);
 refresh();
