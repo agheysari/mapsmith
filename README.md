@@ -89,6 +89,8 @@ Mapsmith is free software under the [GNU General Public License v3.0](LICENSE): 
 
 ---
 
-If Mapsmith is useful to you, you can [buy me a coffee](https://buymeacoffee.com/agheysari).
+If Mapsmith is useful to you, you can buy me a coffee:
+
+<a href="https://buymeacoffee.com/agheysari"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="45"></a>
 
 © 2026 Ali Gheysari, PhD P.Eng.
