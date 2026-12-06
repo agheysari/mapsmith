@@ -4,75 +4,73 @@
 
 Run it in the browser: **https://agheysari.github.io/mapsmith/**
 
-Two browser tools that share one list of tile sources (`sources.js`). `index.html` is a start page that links to both.
+Two browser tools for making maps from online tile sources. They share one list of sources (`sources.js`), and `index.html` links to both.
 
-- **Map print** (`print.html`): a sheet at a paper size or ratio, placed on the map at a set scale and exported for plotting.
-- **Map export** (`export.html`): an area at one tile zoom level, exported edge to edge with no sheet or map furniture. Made for Avenza Maps, OruxMaps and other offline map apps.
+- **Map print** (`print.html`): place a paper-sized sheet on the map at a set scale and export it for printing.
+- **Map export** (`export.html`): download an area at one tile zoom level as a georeferenced file for offline map apps (e.g., Avenza Maps, OruxMaps) or GIS.
 
 ## Map print
 
-- Place a sheet on the map with paper sizes (ISO A4–A0, Letter to ANSI E), figure ratios (16:9, 4:3, 3:2, 1:1, 2:1) or a free size.
-- Move it by dragging its border (dragging inside it pans the map), resize it from the corners, rotate it, or type the centre, scale (1:N, can be locked), ground width and rotation.
-- Export as PDF (page size with margin and neatline, optionally georeferenced for Avenza Maps), PNG (with optional .pgw world file and .prj) or GeoTIFF (georeferenced, rotation included).
-- Export coordinate system: UTM WGS 84 (zone follows the centre, or set it by hand) or Web Mercator.
-- Tile zoom is matched to the dpi automatically, can be offset (−3 to +2) for bigger or finer labels, or set to a fixed level.
-- Sheet layout (PDF and PNG): title, north arrow, scale bar, attribution and a legend box stack inward from the corners, so they never overlap. One size setting scales them all.
-  - Scale bar styles: alternating blocks, double-row checkerboard, subdivided left segment, line with ticks, plain bar. Units: metric, imperial, or both as two rows. Positions: any bottom or top corner, or bottom centre. The ratio line underneath is optional.
-  - Legend box: a title; entries with a point, line or area symbol, a colour and a label; optional lines for the coordinate system, scale, basemap name and today's date; and free notes. It goes in any corner.
-- Coordinate grid (PDF, PNG and GeoTIFF): edge ticks with labels, optionally with full grid lines, in easting/northing or latitude/longitude (DMS). The interval is automatic or typed in (metres, or minutes of arc). In a PDF whose margin is wide enough, the labels sit in the margin outside the neatline as vector text; otherwise they go just inside the frame edge, avoiding the north arrow, scale bar and title.
-- Preview sheet renders the whole page at screen resolution (for a PDF, with margin, neatline and margin grid labels) before you export.
-- The frame starts over the whole of Calgary: A3 portrait at 1:125 000, since the city is taller than it is wide. Reset settings returns everything to its default and keeps API keys.
-- The frame outline colour on the map is adjustable (orange by default).
+- Sheet sizes: ISO A4 to A0, Letter to ANSI E, ratios (16:9, 4:3, 3:2, 1:1, 2:1) or a free size.
+- Drag the sheet's border to move it, a corner to resize it and the round top handle to rotate it. Dragging inside the sheet pans the map. You can also type the centre, scale (1:N, can be locked), ground width and rotation.
+- Formats: PDF (page with margin and neatline, optionally georeferenced), PNG (optional `.pgw` world file and `.prj`) or GeoTIFF (georeferenced, including rotation).
+- Coordinate system: UTM on WGS 84 (zone set from the sheet centre or by hand) or Web Mercator.
+- Tile zoom: set from the dpi, shifted by −3 to +2 for larger or finer labels, or fixed.
+- Layout (PDF and PNG): title, north arrow, scale bar, attribution and legend box. Each goes in a corner, and items in the same corner are stacked. One setting sets the size of all of them.
+  - Scale bar: five styles; metric, imperial or both; in a bottom or top corner or bottom centre; optional ratio line underneath.
+  - Legend: a title; entries with a point, line or area symbol, a colour and a label; optional lines for the coordinate system, scale, basemap and date; free notes.
+- Coordinate grid (PDF, PNG and GeoTIFF): edge ticks and labels, optionally with grid lines, in easting/northing or latitude/longitude. The interval is set automatically or typed in. In a PDF with a wide enough margin, the labels go in the margin as text; otherwise they go just inside the map edge.
+- Preview sheet shows the whole page at screen resolution before you export.
+- The frame colour on the map can be changed (orange by default).
+- The sheet starts over Calgary: A3 portrait at 1:125 000.
 
 ## Map export
 
-- Draw the area on the map, move it by dragging its border (dragging inside it pans the map), pull its corners or edges, fill the view with it, or type its north, south, west and east edges.
-- Shape: free size, or locked to 1:1, 4:3, 3:2, 16:9, 2:1, ISO A series (1:√2), Letter or Tabloid, landscape or portrait.
-- Pick one tile zoom level (− and + buttons, or take the map's current zoom). The panel shows the ground pixel size, the image size in pixels, the tile count and a rough file size.
-- Output, all in Web Mercator (EPSG:3857), the tiles' own projection, placed pixel for pixel with no resampling:
-  - Georeferenced PDF: JPEG at a chosen quality, with ISO 32000 geospatial page data. Images larger than 8 192 px are split into pieces of 32 × 32 tiles that overlap by a hair to hide seams.
-  - GeoTIFF: lossless RGB, deflate compressed in 256-row strips.
-  - Zipped JPG: one JPEG (quality as for the PDF) with its world file (`.jgw`) and an ESRI-style `.prj`, in a zip. Avenza Maps takes the zip as it is.
-  - GeoPackage (1.3 tile pyramid) and MBTiles (1.3): whole tiles at the chosen zoom and, optionally, at up to 10 lower zooms, fetched from the source so labels suit each zoom. Tiles are JPEG (quality as for the PDF) or PNG. Layered sources, such as imagery with place names, are combined into each tile. Written with sql.js (SQLite in the browser, loaded from cdnjs only when needed).
-- Which app takes which file (the panel says so under the format buttons):
-  - Avenza Maps: PDF, GeoTIFF and zipped JPG; GeoPackage on a Pro plan. MBTiles is not on Avenza's list.
-  - OruxMaps: MBTiles. Copy it into the `oruxmaps/mapfiles` folder.
-  - QGIS and ArcGIS read the PDF, GeoTIFF, GeoPackage and MBTiles. QGIS reads the zipped JPG's world file once unzipped but not its `.prj` (GDAL ignores `.prj` beside a JPEG), so the layer has to be set to EPSG:3857 by hand.
-- Nothing is drawn on the map except an optional credit line in the corner (PDF, GeoTIFF and zipped JPG). The source and its attribution go in the file's metadata either way.
-- Up to 6 000 tiles per download, all zoom levels together, (300 for OpenStreetMap tiles, 400 for OpenTopoMap). GeoTIFFs up to 32 767 px wide; zipped JPGs up to 16 384 px a side and 250 megapixels; PDFs up to 600 megapixels.
-- API keys typed into Map print are picked up here.
-- The area starts over the whole of Calgary at zoom 14.
+- Draw the area on the map, drag its border to move it, drag a corner or edge to resize it, fill the view, or type its north, south, west and east edges.
+- Shape: free, or fixed at 1:1, 4:3, 3:2, 16:9, 2:1, ISO A (1:√2), Letter or Tabloid, landscape or portrait.
+- Pick the tile zoom level with − and +, or use the map's current zoom. The panel shows the pixel size on the ground, the image size, the tile count and an estimated file size.
+- All formats are in Web Mercator (EPSG:3857), the projection of the tiles, so tiles are copied without resampling:
+  - PDF: georeferenced (ISO 32000), JPEG at a chosen quality. Images over 8 192 px are stored in pieces of 32 × 32 tiles, overlapping by 0.6 px so no seams show.
+  - GeoTIFF: lossless RGB, deflate compressed.
+  - Zipped JPG: one JPEG with its world file (`.jgw`) and an ESRI `.prj`.
+  - GeoPackage 1.3 and MBTiles 1.3: tiles at the chosen zoom and up to 10 lower zooms, each zoom fetched from the source so labels suit it. Tiles are JPEG or PNG. Layered sources (e.g., imagery with place names) are merged into each tile. The SQLite library (sql.js) loads from cdnjs only for these two formats.
+- Which apps open which file (also shown under the format buttons):
+  - Avenza Maps: PDF, GeoTIFF and zipped JPG; GeoPackage on a Pro plan. Avenza does not list MBTiles.
+  - OruxMaps and Locus: MBTiles. For OruxMaps, copy it into the `oruxmaps/mapfiles` folder.
+  - QGIS and ArcGIS: PDF, GeoTIFF, GeoPackage and MBTiles. QGIS reads the zipped JPG's world file but not its `.prj`, so set the layer to EPSG:3857 by hand.
+- An optional credit line can be drawn in the corner of the PDF, GeoTIFF and zipped JPG. The source and its attribution are written into the file's metadata in every case.
+- Limits: 6 000 tiles per download over all zoom levels (300 for OpenStreetMap, 400 for OpenTopoMap). GeoTIFF up to 32 767 px wide; zipped JPG up to 16 384 px a side and 250 megapixels; PDF up to 600 megapixels.
+- API keys entered in Map print are used here too.
+- The area starts over Calgary at zoom 14.
 
 ## Both tools
 
-- Tile sources, grouped in the list:
-  - Imagery: Esri (plain, with place names, with roads and names, Clarity), Sentinel-2 cloudless 2016 and 2023 (EOX), USGS (US).
-  - Topographic: Esri World Topo, OpenTopoMap, Esri NatGeo style, USGS Topo (US), Esri USA Topo Maps.
-  - Relief: Esri World Terrain, Hillshade, Shaded Relief, Physical, Ocean; USGS Shaded Relief (US).
-  - Street and plain: OpenStreetMap (standard, Humanitarian, France style), Esri Streets and Light Grey, CARTO Positron, Voyager and Dark Matter.
-  - With your API key: Google Satellite, Hybrid, Map and Terrain (Google Map Tiles API), and MapTiler Topo, Outdoor, Winter, Satellite and Hybrid.
-  - Any XYZ URL that allows cross-origin use.
-- A tile that is missing at the chosen zoom is filled from a coarser zoom (up to 4 levels).
-- Panel sections collapse and expand from their headings. The panel is resizable: drag the divider, double-click it to reset, or use the arrow keys when it has focus.
-- Every setting, including API keys, is kept in this browser's localStorage between visits.
-- After each saved file, a small note under the export button offers a Buy Me a Coffee button. × hides it until the next save; "Don't show this again" turns it off in that browser. Its image loads from Buy Me a Coffee only when the note first appears.
+- Tile sources:
+  - Imagery: Esri (plain, with place names, with roads and names, Clarity), Sentinel-2 cloudless 2016 and 2023 (EOX), USGS (US only).
+  - Topographic: Esri World Topo, OpenTopoMap, Esri NatGeo style, USGS Topo (US only), Esri USA Topo Maps.
+  - Relief: Esri World Terrain, Hillshade, Shaded Relief, Physical and Ocean; USGS Shaded Relief (US only).
+  - Street and plain: OpenStreetMap (standard, Humanitarian, France), Esri Streets and Light Grey, CARTO Positron, Voyager and Dark Matter.
+  - With your API key: Google Satellite, Hybrid, Map and Terrain (Google Map Tiles API); MapTiler Topo, Outdoor, Winter, Satellite and Hybrid.
+  - Any XYZ tile URL that allows cross-origin requests.
+- A tile missing at the chosen zoom is filled from up to 4 zoom levels above.
+- Click a panel heading to collapse or expand that section. Drag the divider to resize the panel, double-click it to reset, or use the arrow keys when it has focus.
+- Settings, including API keys, are saved in the browser's localStorage. Reset settings restores the defaults and keeps API keys.
+- After a file is saved, a note under the export button shows a Buy Me a Coffee button. × hides it until the next save; "Don't show this again" turns it off in that browser. The button image is loaded from Buy Me a Coffee only when the note is shown.
 
 ## API keys
 
-Google needs a Google Maps Platform key with the Map Tiles API enabled. MapTiler needs a MapTiler Cloud key. Keys are stored in this browser's localStorage and nowhere else. Every exported tile counts against the key's quota. Google's terms limit saving or exporting its imagery outside Google products, so check that your use is allowed.
+Google needs a Google Maps Platform key with the Map Tiles API enabled. MapTiler needs a MapTiler Cloud key. Keys are stored only in the browser's localStorage. Each exported tile counts against the key's quota. Google's terms limit saving or exporting its imagery outside Google products; check that your use is allowed.
 
 ## Run
 
-Nothing to install. Two ways:
-
 1. **Online:** open https://agheysari.github.io/mapsmith/.
-2. **From your computer:** on GitHub, choose **Code → Download ZIP**, unzip it, and double-click `index.html`. Keep the files together in one folder.
+2. **Offline copy of the pages:** on GitHub, choose **Code → Download ZIP**, unzip it and double-click `index.html`. Keep the files in one folder.
 
-Both need an internet connection: the map libraries load from cdnjs and the map tiles come from each provider. Settings are kept in the browser, separately for the online copy and the copy on your computer.
+Both need an internet connection for the map libraries (cdnjs) and the tiles. Settings saved online and in the downloaded copy are separate.
 
-Opening the pages straight from disk was tested in Chrome: the map, place search, saved settings and every export format (all five in Map export, all three in Map print) work the same as online.
+The downloaded copy was tested in Chrome: the map, place search, saved settings and all export formats work as they do online.
 
-If you prefer a local web server (optional), run this from inside the folder and open http://127.0.0.1:7996:
+To use a local web server instead, run this inside the folder and open http://127.0.0.1:7996:
 
 ```powershell
 python -m http.server 7996 --bind 127.0.0.1
@@ -80,16 +78,17 @@ python -m http.server 7996 --bind 127.0.0.1
 
 ## Notes
 
-- Adding `#test` to a page address (for example `print.html#test`) uses a separate settings store, for testing without disturbing your own settings.
-- A georeferenced PDF carries ISO 32000 geospatial data in the page: a viewport over the map area with its corner latitudes and longitudes, plus the coordinate system as EPSG code and WKT. Avenza Maps, QGIS/GDAL and Acrobat read this format. Checked against GDAL: a GeoPDF that GDAL wrote from the same area has the same corner points, point order, EPSG code and WKT. GDAL also opens the GeoTIFF, zipped JPG, GeoPackage and MBTiles exports with the right extent (and, for the packages, the right zoom levels). None of the files has been opened in Avenza Maps or OruxMaps yet. Avenza's list of import formats comes from a search summary, not from Avenza's own help pages, which block automated reading.
-- A Map print GeoTIFF is uncompressed RGB. It gets the coordinate grid but no north arrow, scale bar, title, legend or attribution. Its georeferencing uses ModelTransformation when the frame is rotated, and tie point plus pixel scale when it is not.
-- The largest Map print export is 16 384 px per side and 250 million pixels in total (browser canvas limits). A1 at 300 dpi fits; for A0, use 200 dpi.
-- Each Map print export is capped at 2 500 tiles (300 for OpenStreetMap tiles, 400 for OpenTopoMap). Above that, the tile zoom is lowered and the panel says so.
+- Add `#test` to a page address (e.g., `print.html#test`) to use a separate settings store for testing.
+- A georeferenced PDF holds ISO 32000 geospatial data: the corner latitudes and longitudes of the map area and the coordinate system (EPSG code and WKT). Apps such as Avenza Maps, QGIS/GDAL and Acrobat read it. Compared with a GeoPDF written by GDAL for the same area: same corner points, point order, EPSG code and WKT.
+- GDAL opens the GeoTIFF, zipped JPG, GeoPackage and MBTiles exports with the correct extent and zoom levels. The files have not yet been tested in Avenza Maps or OruxMaps.
+- A Map print GeoTIFF is uncompressed RGB with the coordinate grid only (no north arrow, scale bar, title, legend or attribution). A rotated sheet is georeferenced with ModelTransformation; otherwise with a tie point and pixel scale.
+- Map print exports are limited by the browser canvas to 16 384 px a side and 250 million pixels. A1 at 300 dpi fits; for A0, use 200 dpi.
+- Map print uses at most 2 500 tiles per export (300 for OpenStreetMap, 400 for OpenTopoMap). Above that, the tile zoom is lowered and the panel says so.
 - Check each provider's terms before using an export in client work.
 
 ## Licence
 
-Mapsmith is free software under the [GNU General Public License v3.0](LICENSE): you can use, change and share it, and a changed version you share or host must be released under the same licence with its source. The map tiles are not covered by this licence: they stay under each provider's terms.
+Mapsmith is free software under the [GNU General Public License v3.0](LICENSE). You can use, change and share it; a changed version that you share or host must be released under the same licence, with its source. The map tiles are not covered by this licence and stay under each provider's terms.
 
 ---
 

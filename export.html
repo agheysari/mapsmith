@@ -84,7 +84,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 <aside class="panel">
   <a class="brand" href="index.html">Mapsmith</a>
   <h1>Map export</h1>
-  <p class="lede">Download the tiles of an area at one zoom level, edge to edge, as a georeferenced PDF, GeoTIFF, zipped JPG with world file, GeoPackage or MBTiles for Avenza Maps, OruxMaps and other offline map apps. No paper size, frame, north arrow or title. For a plotted sheet, use <a href="print.html">Map print</a>.</p>
+  <p class="lede">Download an area at one tile zoom level as a georeferenced PDF, GeoTIFF, zipped JPG, GeoPackage or MBTiles, for offline map apps (e.g., Avenza Maps, OruxMaps) or GIS. The file has the map only: no frame, north arrow or title. For a printed sheet, use <a href="print.html">Map print</a>.</p>
   <div class="big"><span id="bigZ" class="num">Zoom 15</span><span id="bigSub" class="read num"></span></div>
 
   <h2>Find a place</h2>
@@ -95,7 +95,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   <div id="results" class="results"></div>
 
   <h2>Area</h2>
-  <p class="read" style="margin-top:0">Drag the box’s border to move it, pull a corner or edge handle to resize it, or draw a new one. The map pans as usual inside the box.</p>
+  <p class="read" style="margin-top:0">Drag the box’s border to move it, or a corner or edge handle to resize it, or draw a new one. Dragging inside the box pans the map.</p>
   <div class="row">
     <label class="f wide"><span>Shape</span>
       <select id="ratio">
@@ -151,7 +151,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   <div class="row"><button id="go" class="pri" type="button">Download</button><button id="cancel" type="button" class="hidden">Cancel</button></div>
   <progress id="prog" class="hidden" max="1" value="0"></progress>
   <p id="status" class="read num" role="status"></p>
-  <p class="read">All five are Web Mercator (EPSG:3857), the tiles’ own projection, placed pixel for pixel. Avenza Maps imports the PDF, GeoTIFF and zipped JPG (and the GeoPackage on a Pro plan): open the file from the phone’s Files app or share it to Avenza. A PDF or zipped JPG is much smaller than a GeoTIFF, which is lossless (deflate compressed). GeoPackage and MBTiles keep whole tiles at each zoom from the one chosen down to the lowest included. Tiles belong to the providers named in the source list. Check their terms before using a download in client work.</p>
+  <p class="read">All formats are in Web Mercator (EPSG:3857), the projection of the tiles, so the tiles are copied without resampling. To open a file in a phone app such as Avenza Maps, open it from the phone’s Files app or share it to the app. The PDF and zipped JPG are much smaller than the GeoTIFF, which is lossless. GeoPackage and MBTiles hold tiles at the chosen zoom and each lower zoom down to the one selected. The tiles belong to the providers named in the source list. Check their terms before using a download in client work.</p>
   <footer class="by"><span>&copy; 2026 <strong>Ali Gheysari, PhD P.Eng.</strong></span><span class="mwl">Made with <svg class="heart" viewBox="0 0 24 24" role="img" aria-label="love"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" fill="#f43f5e" stroke="#f43f5e" stroke-width="2" stroke-linejoin="round"/></svg> in Canada <svg class="flag" viewBox="0 0 9600 4800" role="img" aria-label="Flag of Canada"><path fill="#f00" d="m0 0h2400l99 99h4602l99-99h2400v4800h-2400l-99-99h-4602l-99 99H0z"/><path fill="#fff" d="m2400 0h4800v4800h-4800zm2490 4430-45-863a95 95 0 0 1 111-98l859 151-116-320a65 65 0 0 1 20-73l941-762-212-99a65 65 0 0 1-34-79l186-572-542 115a65 65 0 0 1-73-38l-105-247-423 454a65 65 0 0 1-111-57l204-1052-327 189a65 65 0 0 1-91-27l-332-652-332 652a65 65 0 0 1-91 27l-327-189 204 1052a65 65 0 0 1-111 57l-423-454-105 247a65 65 0 0 1-73 38l-542-115 186 572a65 65 0 0 1-34 79l-212 99 941 762a65 65 0 0 1 20 73l-116 320 859-151a95 95 0 0 1 111 98l-45 863z"/></svg></span></footer>
 </aside>
 </div>
@@ -172,11 +172,11 @@ const res=m=>m<1?trim(m*100)+' cm':trim(m)+' m';
 const mb=b=>b>=1e9?trim(b/1e9)+' GB':sp(Math.max(1,b/1e6))+' MB';
 const merc={fwd:([lo,la])=>[lo*D2R*RE,RE*Math.log(Math.tan(Math.PI/4+clamp(la,-85.0511,85.0511)*D2R/2))],inv:([x,y])=>[x/RE/D2R,(2*Math.atan(Math.exp(y/RE))-Math.PI/2)/D2R]};
 const FMTNOTE={
-  pdf:'Georeferenced PDF, one image with JPEG compression. For Avenza Maps (any plan), Acrobat and QGIS.',
-  tif:'GeoTIFF, one lossless image. For Avenza Maps, QGIS and ArcGIS. Large.',
-  jpg:'One JPEG image with its world file (.jgw) and projection file (.prj), in a zip. For Avenza Maps: import the zip as it is. QGIS reads the world file but not the .prj (set the layer to EPSG:3857), so for QGIS the GeoTIFF is simpler.',
-  gpkg:'GeoPackage tile pyramid. For Avenza Maps Pro, QGIS and ArcGIS.',
-  mbt:'MBTiles tile pyramid. For OruxMaps (copy it into the oruxmaps/mapfiles folder), Locus, QGIS and most offline map apps. Not on Avenza’s list.'};
+  pdf:'Georeferenced PDF with one JPEG image. Opens in e.g. Avenza Maps (any plan), Acrobat and QGIS.',
+  tif:'GeoTIFF with one lossless image. Opens in e.g. Avenza Maps, QGIS and ArcGIS. Larger than the PDF.',
+  jpg:'A zip with one JPEG image, its world file (.jgw) and a projection file (.prj). Apps such as Avenza Maps import the zip as it is. QGIS reads the world file but not the .prj, so set the layer to EPSG:3857 or use the GeoTIFF.',
+  gpkg:'GeoPackage of tiles at the chosen zoom and any lower zooms you include. Opens in e.g. Avenza Maps (Pro plan), QGIS and ArcGIS.',
+  mbt:'MBTiles of tiles at the chosen zoom and any lower zooms you include. Opens in e.g. OruxMaps (copy it into the oruxmaps/mapfiles folder), Locus and QGIS. Avenza Maps does not list MBTiles.'};
 const RATIOS={'1:1':1,'4:3':4/3,'3:2':1.5,'16:9':16/9,'2:1':2,A:Math.SQRT2,Letter:11/8.5,Tabloid:17/11};
 const HOME_BOX=[-114.32,50.84,-113.86,51.21];   // the whole of Calgary (city limits, roughly): west, south, east, north
 const DLCAP=6000;                 // tiles per download unless the source sets a lower cap

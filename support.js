@@ -16,7 +16,7 @@ function coffee(){
 .coffee button:hover{color:var(--ink)}`;
     document.head.appendChild(st);
     box=document.createElement('div');box.id='coffee';box.className='coffee';
-    box.innerHTML=`<p>If Mapsmith saved you some time, you can buy me a coffee.</p>
+    box.innerHTML=`<p>If Mapsmith is useful to you, you can buy me a coffee.</p>
 <a href="https://buymeacoffee.com/agheysari" target="_blank" rel="noopener"><img alt="Buy me a coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png"></a>
 <button type="button" class="cx" aria-label="Hide this note">×</button>
 <button type="button" class="never">Don’t show this again</button>`;
