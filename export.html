@@ -178,10 +178,10 @@ const FMTNOTE={
   gpkg:'GeoPackage tile pyramid. For Avenza Maps Pro, QGIS and ArcGIS.',
   mbt:'MBTiles tile pyramid. For OruxMaps (copy it into the oruxmaps/mapfiles folder), Locus, QGIS and most offline map apps. Not on Avenza’s list.'};
 const RATIOS={'1:1':1,'4:3':4/3,'3:2':1.5,'16:9':16/9,'2:1':2,A:Math.SQRT2,Letter:11/8.5,Tabloid:17/11};
-const HOME=[-114.0719,51.0447];   // Calgary, as in Map print
+const HOME_BOX=[-114.32,50.84,-113.86,51.21];   // the whole of Calgary (city limits, roughly): west, south, east, north
 const DLCAP=6000;                 // tiles per download unless the source sets a lower cap
 const TEST=location.hash==='#test',KEY='mapframe.dl.v1'+(TEST?'.test':'');
-const DEF={box:null,ratio:'free',orient:'land',z:15,src:'esri_img',custom:'',customMax:19,customAttr:'',gkey:'',mtkey:'',fmt:'pdf',jq:'0.88',credit:false,tfmt:'jpg',zDown:3,fname:'',panelW:460,closed:{}};
+const DEF={box:null,ratio:'free',orient:'land',z:14,src:'esri_img',custom:'',customMax:19,customAttr:'',gkey:'',mtkey:'',fmt:'pdf',jq:'0.88',credit:false,tfmt:'jpg',zDown:3,fname:'',panelW:460,closed:{}};
 const S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 if(S.panelW===390)S.panelW=460;   // 390 was the old default width; a width the user dragged to is kept
@@ -195,7 +195,7 @@ const ratio=()=>{const r=RATIOS[S.ratio];return r?(S.orient==='port'?1/r:r):null
 function setBox(x0,y0,x1,y1){S.box=[Math.min(x0,x1),Math.min(y0,y1),Math.max(x0,x1),Math.max(y0,y1)].map(v=>clamp(v,-HALF,HALF))}
 const ctr=()=>[(S.box[0]+S.box[2])/2,(S.box[1]+S.box[3])/2];
 function applyRatio(){const r=ratio();if(!r)return;const[cx,cy]=ctr(),A=(S.box[2]-S.box[0])*(S.box[3]-S.box[1]),w=Math.sqrt(A*r),h=Math.sqrt(A/r);setBox(cx-w/2,cy-h/2,cx+w/2,cy+h/2)}
-if(!Array.isArray(S.box)||S.box.length!==4||!S.box.every(isFinite)){const c=merc.fwd(HOME),cl=Math.cos(HOME[1]*D2R);setBox(c[0]-5000/cl,c[1]-3500/cl,c[0]+5000/cl,c[1]+3500/cl)}
+if(!Array.isArray(S.box)||S.box.length!==4||!S.box.every(isFinite)){const a=merc.fwd([HOME_BOX[0],HOME_BOX[1]]),b=merc.fwd([HOME_BOX[2],HOME_BOX[3]]);setBox(a[0],a[1],b[0],b[1])}
 
 /* ---------- source ---------- */
 const prepare=k=>prepareSrc(k,S.gkey,S.mtkey);

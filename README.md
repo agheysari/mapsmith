@@ -21,7 +21,7 @@ Two browser tools that share one list of tile sources (`sources.js`). `index.htm
   - Legend box: a title; entries with a point, line or area symbol, a colour and a label; optional lines for the coordinate system, scale, basemap name and today's date; and free notes. It goes in any corner.
 - Coordinate grid (PDF, PNG and GeoTIFF): edge ticks with labels, optionally with full grid lines, in easting/northing or latitude/longitude (DMS). The interval is automatic or typed in (metres, or minutes of arc). In a PDF whose margin is wide enough, the labels sit in the margin outside the neatline as vector text; otherwise they go just inside the frame edge, avoiding the north arrow, scale bar and title.
 - Preview sheet renders the whole page at screen resolution (for a PDF, with margin, neatline and margin grid labels) before you export.
-- The frame starts on Calgary. Reset settings returns everything to its default and keeps API keys.
+- The frame starts over the whole of Calgary: A3 landscape at 1:150 000. Reset settings returns everything to its default and keeps API keys.
 - The frame outline colour on the map is adjustable (orange by default).
 
 ## Map export
@@ -41,6 +41,7 @@ Two browser tools that share one list of tile sources (`sources.js`). `index.htm
 - Nothing is drawn on the map except an optional credit line in the corner (PDF, GeoTIFF and zipped JPG). The source and its attribution go in the file's metadata either way.
 - Up to 6 000 tiles per download, all zoom levels together, (300 for OpenStreetMap tiles, 400 for OpenTopoMap). GeoTIFFs up to 32 767 px wide; zipped JPGs up to 16 384 px a side and 250 megapixels; PDFs up to 600 megapixels.
 - API keys typed into Map print are picked up here.
+- The area starts over the whole of Calgary at zoom 14.
 
 ## Both tools
 
