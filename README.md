@@ -52,6 +52,7 @@ Two browser tools that share one list of tile sources (`sources.js`). `index.htm
 - A tile that is missing at the chosen zoom is filled from a coarser zoom (up to 4 levels).
 - Panel sections collapse and expand from their headings. The panel is resizable: drag the divider, double-click it to reset, or use the arrow keys when it has focus.
 - Every setting, including API keys, is kept in this browser's localStorage between visits.
+- After each saved file, a small note under the export button offers a Buy Me a Coffee button. × hides it until the next save; "Don't show this again" turns it off in that browser. Its image loads from Buy Me a Coffee only when the note first appears.
 
 ## API keys
 

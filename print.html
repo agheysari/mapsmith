@@ -238,6 +238,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="sources.js"></script>
+<script src="support.js"></script>
 <script>
 {
 const D2R=Math.PI/180,RE=6378137,HALF=Math.PI*RE,NS='http://www.w3.org/2000/svg',MIN=5;
@@ -867,6 +868,7 @@ async function doExport(){
       doc.save(name+'.pdf');
     }
     status(`Saved ${name}.${ext} · ${sp(W)} × ${sp(H)} px · tile zoom ${p.z}${up?` · ${up} tiles filled from coarser zooms`:''}${fail?` · ${fail} tiles failed and are left blank`:''}`);
+    if(window.coffee)coffee();
   }catch(e){status(e.message==='cancelled'?'Export cancelled.':'Export failed: '+e.message)}
   finally{endBusy()}
 }

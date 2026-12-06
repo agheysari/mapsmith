@@ -156,6 +156,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="sources.js"></script>
+<script src="support.js"></script>
 <script>
 {
 const D2R=Math.PI/180,RE=6378137,HALF=Math.PI*RE,NS='http://www.w3.org/2000/svg';
@@ -582,6 +583,7 @@ async function doDownload(){
     if(fail===p.total)throw new Error('no tiles loaded. The source may not allow downloads (no CORS), the key or URL may be wrong, or you are offline');
     dl(blob,fileName()+'.'+ext);
     status(`Saved ${fileName()}.${ext} · ${(S.fmt==='mbt'||S.fmt==='gpkg')?`${sp(p.nm)} tiles, zoom ${p.levels.at(-1).z} to ${p.z}`:`${sp(p.W)} × ${sp(p.H)} px · zoom ${p.z}`} · ${mb(blob.size)}${up?` · ${sp(up)} tiles filled from coarser zooms`:''}${fail?` · ${sp(fail)} tiles failed and are left white`:''}`);
+    if(window.coffee)coffee();
   }catch(e){status(e.message==='cancelled'?'Download cancelled.':'Download failed: '+e.message)}
   finally{busy=false;show('cancel',false);show('prog',false);renderDetail()}
 }
