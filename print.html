@@ -36,6 +36,7 @@ h2 .tog:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .secbody[hidden]{display:none}
 p{margin:0}
 .lede{color:var(--mut);font-size:15px}
+.keys{font-size:13px;margin-top:4px}
 .lede a{color:var(--acc)}
 .big{margin:16px 0 2px}
 #bigScale{display:block;font-size:34px;font-weight:800;line-height:1.1;white-space:nowrap}
@@ -101,7 +102,8 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 <aside class="panel">
   <a class="brand" href="index.html">Mapsmith</a>
   <h1>Map print</h1>
-  <p class="lede">Drag the sheet’s border to move it, a corner to resize it and the round top handle to rotate it. Dragging inside the sheet pans the map. Shift snaps rotation to 15°, Alt resizes from the centre, the arrow keys move the sheet, and [ and ] rotate it. For a georeferenced file at one tile zoom with no sheet (e.g., for Avenza Maps), use <a href="export.html">Map export</a>.</p>
+  <p class="lede">Drag the border to move the sheet, a corner to resize it, the top handle to rotate it. For a map file without a sheet, use <a href="export.html">Map export</a>.</p>
+  <p class="read keys">Shift: rotate in 15° steps · Alt: resize from the centre · arrows: move · [ ]: rotate</p>
   <div class="big"><span id="bigScale" class="num">1 : 25 000</span><span id="bigSub" class="read num"></span></div>
 
   <h2>Find a place</h2>
