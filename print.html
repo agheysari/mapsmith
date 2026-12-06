@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map print · Mapsmith</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+/* VOICE: a surveyor's plotting sheet: exact, quiet, numbers first.
+   IDEA: a cut sheet laid over the map; slide it, turn it, then plot what lies under it.
+   PICTURE: the live map, with the sheet outline, dimmed surround and handles.
+   COLOUR and TYPE: survey map: land #fbfbf2, ink #13242e, contour brown #a8551b, steel blue #1f5fa8 for controls, frame outline in a colour you pick (orange by default); Overpass.
+   LAYOUT: map full bleed, settings in a right-hand legend panel; map over panel on narrow screens. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e3edf0);--mut:light-dark(#56656d,#97abb4);--rule:light-dark(#dedcc9,#243843);--brown:light-dark(#a8551b,#e39a5e);--acc:light-dark(#1f5fa8,#6aa7e8);--frame:#ff7a00;--field:light-dark(#fff,#12293a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,sans-serif;overflow:hidden}
+.app{--pw:390px;display:grid;grid-template-columns:minmax(0,1fr) 8px var(--pw);height:100vh}
+.split{cursor:col-resize;background:var(--rule);position:relative;touch-action:none}
+.split::after{content:"";position:absolute;left:3px;top:50%;width:2px;height:36px;margin-top:-18px;border-radius:1px;background:var(--mut);opacity:.6}
+.split:hover,.split:focus-visible,body.sizing .split{background:var(--acc)}
+body.sizing,body.sizing *{cursor:col-resize!important;user-select:none}
+#map{background:#bfe3ee;position:relative}
+.panel{overflow-y:auto;border-left:1px solid var(--rule);padding:22px 20px 48px}
+h1{font-size:34px;line-height:1.05;font-weight:800;margin:0 0 6px;text-wrap:balance}
+.brand{display:inline-block;margin-bottom:4px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);text-decoration:none}.brand:hover{color:var(--acc)}
+h2{font-size:16px;font-weight:800;color:var(--brown);margin:22px 0 10px;padding-top:14px;border-top:1px solid var(--rule)}
+h2 .tog{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;cursor:pointer;border-radius:4px}
+h2 .tog::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 6px 4px 0;transition:transform .15s}
+h2 .tog[aria-expanded=false]::after{transform:rotate(-45deg);margin-bottom:0}
+h2 .tog:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.secbody[hidden]{display:none}
+p{margin:0}
+.lede{color:var(--mut);font-size:15px}
+.lede a{color:var(--acc)}
+.big{margin:16px 0 2px}
+#bigScale{display:block;font-size:34px;font-weight:800;line-height:1.1;white-space:nowrap}
+.read{font-size:14px;color:var(--mut);margin-top:8px}
+.by{margin-top:28px;padding-top:12px;border-top:1px solid var(--rule);font-size:13px;color:var(--mut)}
+.warn{color:var(--brown);font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px}
+label.f{display:grid;gap:3px;font-size:14px;color:var(--mut);flex:1 1 130px}
+label.f.wide{flex-basis:100%}
+textarea{resize:vertical;line-height:1.4}
+.leg{display:grid;grid-template-columns:minmax(0,1.3fr) 48px minmax(0,1.7fr) 44px;gap:6px;margin-top:8px;align-items:center}
+.leg input[type=color]{padding:3px;cursor:pointer}
+.leg button{padding:0;font-size:20px;line-height:1}
+#pv{position:fixed;left:0;top:0;width:calc(100% - var(--pw) - 8px);height:100%;z-index:2000;background:#1d2a31;display:flex;flex-direction:column}
+#pv.hidden{display:none}
+.pvbar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 14px;color:#e3edf0;font-size:14px}
+.pvimg{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 16px 16px;overflow:auto}
+#pvCv{max-width:100%;max-height:100%;box-shadow:0 6px 30px rgba(0,0,0,.45);background:#fff}
+@media(max-width:760px){#pv{width:100%;height:62vh}}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;min-height:44px;width:100%}
+button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--rule);background:var(--field);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0d1c24)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.seg{display:flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;flex:1 1 100%}
+.seg button{border:0;border-radius:0;flex:1;background:var(--field)}
+.seg button+button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chk{display:flex;align-items:center;gap:8px;min-height:36px;font-size:15px;flex:1 1 45%}
+.chk input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--acc)}
+.results button{display:block;width:100%;text-align:left;font-weight:400;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+th,td{padding:5px 4px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:600}
+.scroll{overflow-x:auto}
+progress{width:100%;height:10px;margin-top:10px;accent-color:var(--acc)}
+.hidden{display:none!important}
+#ov{position:absolute;inset:0;width:100%;height:100%;z-index:450;pointer-events:none;overflow:visible}
+#ov .hit{pointer-events:all}
+#ov .mask{fill:rgba(13,28,36,.42)}
+#ov .body{fill:rgba(255,255,255,.05)}
+#ov .grip{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:move}
+#ov .grip:hover{stroke:color-mix(in srgb,var(--frame) 30%,transparent)}
+#ov .edge{fill:none;stroke:var(--frame);stroke-width:2.5}
+#ov .stem{stroke:var(--frame);stroke-width:2}
+#ov .tick{stroke:#fff;stroke-width:2;stroke-linecap:round}
+#ov .hc{fill:#fff;stroke:var(--frame);stroke-width:2.5}
+#ov .hr{fill:var(--frame);stroke:#fff;stroke-width:2.5}
+#ov .lab{font:800 13px Overpass,sans-serif;fill:#13242e;stroke:#fff;stroke-width:4px;paint-order:stroke;text-anchor:middle}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
+@media(max-width:760px){body{overflow:auto}.app{grid-template-columns:minmax(0,1fr);height:auto}#map{height:62vh}.split{display:none}.panel{border-left:0;border-top:1px solid var(--rule)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<div id="map" aria-label="Map"></div>
+<div id="pv" class="hidden" role="dialog" aria-label="Sheet preview"><div class="pvbar"><span id="pvCap" class="num"></span><button id="pvClose" type="button">Close preview</button></div><div class="pvimg"><canvas id="pvCv"></canvas></div></div>
+<div class="split" id="split" role="separator" aria-orientation="vertical" aria-label="Resize settings panel" tabindex="0" title="Drag to resize the panel; double-click to reset"></div>
+<aside class="panel">
+  <a class="brand" href="index.html">Mapsmith</a>
+  <h1>Map print</h1>
+  <p class="lede">Drag the sheet’s border to move it (the map pans inside it as usual), pull a corner to resize, turn it with the round top handle. Shift snaps rotation to 15°, Alt resizes from the centre, arrow keys nudge, [ and ] rotate. To download tiles at one zoom level for Avenza, with no sheet, use <a href="export.html">Map export</a>.</p>
+  <div class="big"><span id="bigScale" class="num">1 : 25 000</span><span id="bigSub" class="read num"></span></div>
+
+  <h2>Find a place</h2>
+  <form id="sf" class="row">
+    <label class="f"><span>Place name or "lat, lon"</span><input id="q" autocomplete="off" placeholder="Calgary or 51.045, -114.072"></label>
+    <button class="pri">Go</button>
+  </form>
+  <div id="results" class="results"></div>
+  <div class="row"><button id="here" type="button">Frame to map centre</button><button id="fit" type="button">Fill the view</button><button id="zoomto" type="button">Zoom to frame</button></div>
+  <div class="row"><label class="chk"><input id="frameCol" type="color" value="#ff7a00" style="width:44px;height:32px;padding:2px"> Frame colour on the map</label></div>
+
+  <h2>Sheet</h2>
+  <div class="row">
+    <label class="f wide"><span>Paper or ratio</span>
+      <select id="preset">
+        <optgroup label="ISO paper"><option>A4</option><option>A3</option><option>A2</option><option>A1</option><option>A0</option></optgroup>
+        <optgroup label="North American paper"><option>Letter</option><option>Legal</option><option>Tabloid</option><option>ANSI C</option><option>ANSI D</option><option>ANSI E</option></optgroup>
+        <optgroup label="Screen and figure ratios"><option>16:9</option><option>4:3</option><option>3:2</option><option>1:1</option><option>2:1</option></optgroup>
+        <optgroup label="Other"><option value="free">Free size (drag the edges)</option></optgroup>
+      </select></label>
+  </div>
+  <div class="row" id="orientRow"><div class="seg" id="orient"><button type="button" data-v="land">Landscape</button><button type="button" data-v="port">Portrait</button></div></div>
+  <div class="row">
+    <label class="f" id="marginF"><span>Margin (mm)</span><input id="margin" type="number" min="0" step="1"></label>
+    <label class="f" id="rwF"><span>Print width (mm)</span><input id="rw" type="number" min="10" step="1"></label>
+    <label class="f" id="fwF"><span>Width (mm)</span><input id="fw" type="number" min="10" step="1"></label>
+    <label class="f" id="fhF"><span>Height (mm)</span><input id="fh" type="number" min="10" step="1"></label>
+    <label class="f"><span>Resolution (dpi)</span><select id="dpi"><option>96</option><option>150</option><option>200</option><option>300</option><option>400</option><option>600</option></select></label>
+  </div>
+  <p id="sheetRead" class="read num"></p>
+
+  <h2>Position and scale</h2>
+  <div class="row">
+    <label class="f"><span>Scale 1 :</span><input id="scale" type="number" min="1" step="any" list="scales"></label>
+    <label class="chk"><input id="lock" type="checkbox"> Lock scale</label>
+  </div>
+  <datalist id="scales"><option value="500"><option value="1000"><option value="2000"><option value="2500"><option value="5000"><option value="10000"><option value="20000"><option value="25000"><option value="50000"><option value="100000"><option value="250000"><option value="500000"><option value="1000000"></datalist>
+  <div class="row">
+    <label class="f"><span>Ground width (m)</span><input id="gw" type="number" min="1" step="any"></label>
+    <label class="f"><span>Rotation (° clockwise)</span><input id="rot" type="number" step="any"></label>
+  </div>
+  <div class="row">
+    <label class="f"><span>Centre latitude</span><input id="lat" type="number" step="any"></label>
+    <label class="f"><span>Centre longitude</span><input id="lon" type="number" step="any"></label>
+  </div>
+  <div class="row">
+    <label class="f wide"><span>Coordinate system of the export</span><select id="crs"><option value="utm">UTM, WGS 84 (true metres)</option><option value="merc">Web Mercator (as the tiles are served)</option></select></label>
+  </div>
+  <div class="row" id="zoneRow">
+    <label class="f"><span>UTM zone</span><input id="zone" type="number" min="1" max="60" step="1"></label>
+    <label class="f"><span>Hemisphere</span><select id="hemi"><option value="N">North</option><option value="S">South</option></select></label>
+    <label class="chk"><input id="zoneAuto" type="checkbox"> Zone follows the centre</label>
+  </div>
+  <p id="crsRead" class="read"></p>
+
+  <h2>Basemap</h2>
+  <div class="row"><label class="f wide"><span>Tile source</span><select id="src"></select></label></div>
+  <div class="row" id="customRow">
+    <label class="f wide"><span>XYZ URL template ({z} {x} {y}, or {-y} for TMS)</span><input id="custom" placeholder="https://example.com/tiles/{z}/{x}/{y}.png"></label>
+    <label class="f"><span>Max zoom</span><input id="customMax" type="number" min="0" max="23" step="1"></label>
+    <label class="f"><span>Attribution</span><input id="customAttr"></label>
+  </div>
+  <div class="row" id="gkeyRow"><label class="f wide"><span>Google Maps Platform API key (Map Tiles API enabled)</span><input id="gkey" type="password" autocomplete="off" spellcheck="false"></label></div>
+  <div class="row" id="mtkeyRow"><label class="f wide"><span>MapTiler API key</span><input id="mtkey" type="password" autocomplete="off" spellcheck="false"></label></div>
+  <p id="srcNote" class="read"></p>
+  <div class="row">
+    <label class="f"><span>Tile zoom</span><select id="zMode"><option value="auto">Auto, matched to dpi</option><option value="fixed">Fixed level</option></select></label>
+    <label class="f" id="zOffF"><span>Detail offset</span><select id="zOff"><option value="-3">−3 (largest labels)</option><option value="-2">−2</option><option value="-1">−1 (bigger labels)</option><option value="0">0</option><option value="1">+1 (finer)</option><option value="2">+2</option></select></label>
+    <label class="f" id="zFixF"><span>Zoom level</span><input id="zFix" type="number" min="0" max="23" step="1"></label>
+  </div>
+  <div class="row"><button id="preview" type="button">Show this zoom on the map</button></div>
+  <p id="detail" class="read num"></p>
+
+  <h2>Sheet layout</h2>
+  <p id="tifNote" class="read">A GeoTIFF gets only the coordinate grid from this section (ticks, labels and lines, as set below). Nothing else is drawn on it.</p>
+  <div class="row">
+    <label class="chk"><input id="north" type="checkbox"> North arrow</label>
+    <label class="chk"><input id="bar" type="checkbox"> Scale bar</label>
+    <label class="chk"><input id="attr" type="checkbox"> Attribution</label>
+    <label class="chk"><input id="leg" type="checkbox"> Legend box</label>
+  </div>
+  <div class="row">
+    <label class="f wide"><span>Title (optional)</span><input id="title" maxlength="120"></label>
+    <label class="f"><span>Arrow, bar, legend and text size</span><select id="fs"><option value="0.6">60%</option><option value="0.8">80%</option><option value="1">100%</option><option value="1.3">130%</option><option value="1.6">160%</option><option value="2">200%</option></select></label>
+  </div>
+  <div class="row" id="barRow">
+    <label class="f"><span>Scale bar style</span><select id="barStyle"><option value="alt">Alternating blocks</option><option value="double">Double row checkerboard</option><option value="classic">Subdivided left segment</option><option value="ticks">Line with ticks</option><option value="simple">Plain bar, end labels</option></select></label>
+    <label class="f"><span>Units</span><select id="barUnits"><option value="m">Metric</option><option value="imp">Imperial</option><option value="both">Metric and imperial</option></select></label>
+    <label class="f"><span>Scale bar position</span><select id="barPos"><option value="bl">Bottom left</option><option value="bc">Bottom centre</option><option value="br">Bottom right</option><option value="tl">Top left</option><option value="tr">Top right</option></select></label>
+    <label class="chk"><input id="barRatio" type="checkbox"> Ratio under the bar</label>
+  </div>
+  <div id="legBox">
+    <div class="row">
+      <label class="f"><span>Legend title</span><input id="legTitle" maxlength="60"></label>
+      <label class="f"><span>Legend position</span><select id="legPos"><option value="tr">Top right</option><option value="tl">Top left</option><option value="br">Bottom right</option><option value="bl">Bottom left</option></select></label>
+    </div>
+    <div id="legList"></div>
+    <div class="row"><button id="legAdd" type="button">Add legend entry</button></div>
+    <div class="row">
+      <label class="chk"><input id="legCrs" type="checkbox"> Coordinate system</label>
+      <label class="chk"><input id="legScale" type="checkbox"> Scale</label>
+      <label class="chk"><input id="legSrc" type="checkbox"> Basemap name</label>
+      <label class="chk"><input id="legDate" type="checkbox"> Today’s date</label>
+    </div>
+    <div class="row"><label class="f wide"><span>Notes, one per line</span><textarea id="legNotes" rows="3"></textarea></label></div>
+  </div>
+  <div class="row" id="gridRow">
+    <label class="f"><span>Coordinate grid</span><select id="grid"><option value="off">Off</option><option value="ticks">Edge ticks with labels</option><option value="lines">Ticks, labels and grid lines</option></select></label>
+    <label class="f" id="gridSysF"><span>Grid in</span><select id="gridSys"><option value="crs">Easting / northing</option><option value="geo">Latitude / longitude</option></select></label>
+    <label class="f" id="gridIntF"><span id="gridIntL">Interval (m)</span><input id="gridInt" type="number" min="0" step="any" placeholder="auto"></label>
+  </div>
+  <p id="gridRead" class="read num"></p>
+
+  <h2>Export</h2>
+  <div class="row"><div class="seg" id="fmt"><button type="button" data-v="pdf">PDF</button><button type="button" data-v="png">PNG</button><button type="button" data-v="tif">GeoTIFF</button></div></div>
+  <div class="row">
+    <label class="chk" id="neatF"><input id="neat" type="checkbox"> Neatline</label>
+    <label class="chk" id="wldF"><input id="wld" type="checkbox"> World file + .prj</label>
+    <label class="chk" id="geopdfF" title="Writes ISO 32000 geospatial data into the page, so Avenza Maps, QGIS and Acrobat place the map and show coordinates"><input id="geopdf" type="checkbox"> Georeferenced (Avenza Maps)</label>
+  </div>
+  <div class="row"><label class="f wide"><span>File name</span><input id="fname" placeholder="automatic"></label></div>
+  <div class="row"><button id="pvBtn" type="button">Preview sheet</button><button class="pri" id="go" type="button">Export PDF</button><button id="cancel" type="button" class="hidden">Cancel</button></div>
+  <progress id="prog" class="hidden" max="1" value="0"></progress>
+  <p id="status" class="read num" role="status"></p>
+
+  <h2>Extent</h2>
+  <div class="scroll"><table id="corners" class="num"></table></div>
+  <div class="row"><button id="cpJson" type="button">Copy as JSON</button><button id="cpGeo" type="button">Copy as GeoJSON</button></div>
+  <p class="read">Tiles belong to the providers named on the map. Check their terms before using an export in client work.</p>
+  <div class="row"><button id="reset" type="button">Reset settings</button></div>
+  <p class="read">Reset returns every setting to its default and the frame to Calgary. API keys are kept.</p>
+  <footer class="by">&copy; 2026 <strong>Ali Gheysari, PhD P.Eng.</strong></footer>
+</aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.2/proj4.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="sources.js"></script>
+<script>
+{
+const D2R=Math.PI/180,RE=6378137,HALF=Math.PI*RE,NS='http://www.w3.org/2000/svg',MIN=5;
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+const sp=n=>Math.round(n).toLocaleString('en-US').replace(/,/g,' ');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const trim=n=>String(+n.toFixed(2));
+const fmtLen=m=>m>=1000?trim(m/1000)+' km':trim(m)+' m';
+
+const PAPERS={A4:[210,297],A3:[297,420],A2:[420,594],A1:[594,841],A0:[841,1189],Letter:[215.9,279.4],Legal:[215.9,355.6],Tabloid:[279.4,431.8],'ANSI C':[431.8,558.8],'ANSI D':[558.8,863.6],'ANSI E':[863.6,1117.6]};
+const RATIOS={'16:9':[16,9],'4:3':[4,3],'3:2':[3,2],'1:1':[1,1],'2:1':[2,1]};
+
+const merc={fwd:([lo,la])=>[lo*D2R*RE,RE*Math.log(Math.tan(Math.PI/4+clamp(la,-85.0511,85.0511)*D2R/2))],inv:([x,y])=>[x/RE/D2R,(2*Math.atan(Math.exp(y/RE))-Math.PI/2)/D2R]};
+
+const KEY='mapframe.v1'+(location.hash==='#test'?'.test':'');
+const DEF={preset:'A3',orient:'land',margin:10,rw:254,fw:300,fh:200,dpi:300,crs:'utm',zone:11,south:false,zoneAuto:true,cx:null,cy:0,w:0,rot:0,lock:false,scaleN:25000,src:'esri_img',custom:'',customMax:19,customAttr:'',zMode:'auto',zOff:0,zFix:15,fmt:'pdf',north:true,bar:true,attr:true,neat:true,wld:true,geopdf:true,title:'',fs:1,fname:'',grid:'off',gridSys:'crs',gridInt:'',gkey:'',mtkey:'',
+  barStyle:'alt',barUnits:'m',barPos:'bl',barRatio:true,leg:false,legTitle:'Legend',legPos:'tr',legItems:[],legCrs:true,legScale:true,legSrc:true,legDate:false,legNotes:'',panelW:390,frameCol:'#ff7a00'};
+const HOME=[-114.0719,51.0447];   // Calgary city centre, the default start view
+const S=Object.assign({},DEF);
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+if(!SRC[S.src])S.src=DEF.src;
+if(!(PAPERS[S.preset]||RATIOS[S.preset]||S.preset==='free'))S.preset=DEF.preset;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+let P4=null;
+const setProj=()=>{P4=S.crs==='utm'?proj4(`+proj=utm +zone=${S.zone}${S.south?' +south':''} +datum=WGS84 +units=m +no_defs`):null};
+const fwd=ll=>P4?P4.forward(ll):merc.fwd(ll);
+const inv=p=>P4?P4.inverse(p):merc.inv(p);
+const zoneOf=([lo,la])=>[clamp(Math.floor((lo+180)/6)+1,1,60),la<0];
+const epsg=()=>S.crs==='utm'?(S.south?32700:32600)+S.zone:3857;
+const kf=()=>{if(S.crs==='merc')return 1/Math.cos(inv([S.cx,S.cy])[1]*D2R);const d=S.cx-500000;return 0.9996*(1+d*d/(2*6371000**2))};
+
+function sheet(){
+  const p=S.preset;
+  if(PAPERS[p]){let[a,b]=PAPERS[p];if(S.orient==='land')[a,b]=[b,a];const m=clamp(S.margin,0,Math.min(a,b)/2-10);return{page:[a,b],frame:[a-2*m,b-2*m],m,label:`${p} ${S.orient==='land'?'landscape':'portrait'}`}}
+  if(RATIOS[p]){let[a,b]=RATIOS[p];if(S.orient==='port')[a,b]=[b,a];const fw=S.rw,fh=fw*b/a;return{page:[fw,fh],frame:[fw,fh],m:0,label:`${a}:${b}, ${trim(fw)} mm wide`}}
+  return{page:[S.fw,S.fh],frame:[S.fw,S.fh],m:0,label:`${trim(S.fw)} × ${trim(S.fh)} mm`};
+}
+const aspect=()=>{const f=sheet().frame;return f[0]/f[1]};
+const dims=()=>({w:S.w,h:S.w/aspect()});
+const groundW=()=>S.w/kf();
+const scaleN=()=>groundW()/(sheet().frame[0]/1000);
+const pxSize=()=>{const f=sheet().frame;return[Math.round(f[0]/25.4*S.dpi),Math.round(f[1]/25.4*S.dpi)]};
+const basis=(rot=S.rot)=>{const t=rot*D2R;return{r:[Math.cos(t),-Math.sin(t)],u:[Math.sin(t),Math.cos(t)]}};
+const at=(a,b)=>{const{r,u}=basis();return[S.cx+a*r[0]+b*u[0],S.cy+a*r[1]+b*u[1]]};
+const local=p=>{const{r,u}=basis(),d=[p[0]-S.cx,p[1]-S.cy];return[dot(d,r),dot(d,u)]};
+const C4=[[-1,1],[1,1],[1,-1],[-1,-1]],E4=[[0,1],[1,0],[0,-1],[-1,0]];
+function outline(n){const{w,h}=dims(),o=[];for(let i=0;i<4;i++){const[a0,b0]=C4[i],[a1,b1]=C4[(i+1)%4];for(let j=0;j<n;j++){const t=j/n;o.push(at((a0+(a1-a0)*t)*w/2,(b0+(b1-b0)*t)*h/2))}}return o}
+const normRot=a=>{a=((a+180)%360+360)%360-180;return a===-180?180:a};
+function normalize(){if(S.lock)S.w=S.scaleN*sheet().frame[0]/1000*kf();S.w=Math.max(MIN,S.w)}
+function setCRS(kind,zone,south){const ll=inv([S.cx,S.cy]),gw=groundW();S.crs=kind;if(zone)S.zone=zone;if(south!==undefined)S.south=south;setProj();[S.cx,S.cy]=fwd(ll);S.w=gw*kf();normalize()}
+function autoZone(){if(S.crs!=='utm'||!S.zoneAuto)return;const[z,s]=zoneOf(inv([S.cx,S.cy]));if(z!==S.zone||s!==S.south)setCRS('utm',z,s)}
+function setCenter(ll){const gw=groundW();if(S.crs==='utm'&&S.zoneAuto){const[z,s]=zoneOf(ll);S.zone=z;S.south=s;setProj()}[S.cx,S.cy]=fwd(ll);S.w=gw*kf();normalize()}
+
+/* Keyed sources: Google through its Map Tiles API (session token), MapTiler with the key in the URL. */
+const prepare=k=>prepareSrc(k,S.gkey,S.mtkey);
+async function googleAttr(z){
+  const s=SRC[S.src],rt=RT[S.src];if(!s||s.key!=='google'||!rt||!rt.ses)return;
+  const ll=outline(4).map(inv),lo=ll.map(p=>p[0]),la=ll.map(p=>p[1]);
+  try{const r=await fetch(`https://tile.googleapis.com/tile/v1/viewport?session=${rt.ses}&key=${encodeURIComponent(S.gkey.trim())}&zoom=${Math.round(z)}&north=${Math.max(...la)}&south=${Math.min(...la)}&east=${Math.max(...lo)}&west=${Math.min(...lo)}`);
+    const js=await r.json();if(js.copyright)rt.a='Google · '+js.copyright}catch(e){}
+}
+function src(){
+  if(S.src==='custom')return{n:'Custom',l:[S.custom||''],max:clamp(+S.customMax||19,0,23),a:S.customAttr||'Custom tiles'};
+  const s=SRC[S.src];if(!s.key)return s;
+  const rt=RT[S.src]||{l:[]};return Object.assign({},s,{l:rt.l,a:rt.a||s.a,err:rt.err});
+}
+
+setProj();
+if(!Array.isArray(S.legItems))S.legItems=[];
+if(S.cx===null||!isFinite(S.cx)){setCenter(HOME);S.w=S.scaleN*sheet().frame[0]/1000*kf()}
+normalize();
+
+/* ---------- map and overlay ---------- */
+const map=L.map('map',{maxZoom:21,keyboard:false,zoomSnap:0.25});
+let base=[];
+async function setBase(){
+  await prepare(S.src);
+  base.forEach(l=>map.removeLayer(l));base=[];
+  const s=src();renderSrcNote();
+  base=s.l.filter(Boolean).map(u=>L.tileLayer(u,{maxNativeZoom:s.max,maxZoom:21,attribution:esc(s.a),subdomains:'abc'}).addTo(map));
+}
+const ov=document.createElementNS(NS,'svg');ov.id='ov';map.getContainer().appendChild(ov);
+L.DomEvent.disableClickPropagation(ov);
+const toLL=p=>{const g=inv(p);return L.latLng(g[1],g[0])};
+const scr=p=>map.latLngToContainerPoint(toLL(p));
+const handle=(p,h,cur,cls)=>`<g class="hit" data-h="${h}" style="cursor:${cur}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="17" fill="transparent"/><circle class="${cls}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${cls==='hr'?8:6}"/></g>`;
+function draw(){
+  const sz=map.getSize();ov.setAttribute('viewBox',`0 0 ${sz.x} ${sz.y}`);
+  const{w,h}=dims(),pts=outline(12).map(scr);
+  const poly='M'+pts.map(p=>p.x.toFixed(1)+','+p.y.toFixed(1)).join('L')+'Z';
+  const c=scr([S.cx,S.cy]),tm=scr(at(0,h/2));
+  let vx=tm.x-c.x,vy=tm.y-c.y;const vl=Math.hypot(vx,vy)||1;vx/=vl;vy/=vl;
+  const rh={x:tm.x+vx*36,y:tm.y+vy*36};
+  let s=`<path class="mask" fill-rule="evenodd" d="M-20,-20H${sz.x+20}V${sz.y+20}H-20Z${poly}"/><path class="body" d="${poly}"/><path class="edge" d="${poly}"/><path class="grip" data-h="move" d="${poly}"/><line class="stem" x1="${tm.x}" y1="${tm.y}" x2="${rh.x}" y2="${rh.y}"/>`;
+  if(!S.lock){
+    C4.forEach(([a,b],i)=>{s+=handle(scr(at(a*w/2,b*h/2)),'c'+i,i%2?'nesw-resize':'nwse-resize','hc')});
+    if(S.preset==='free')E4.forEach(([a,b],i)=>{s+=handle(scr(at(a*w/2,b*h/2)),'e'+i,i%2?'ew-resize':'ns-resize','hc')});
+  }
+  if(S.grid!=='off'){
+    const G=gridSpec(),cr=gridCross(G,120),{r,u}=basis(),len=w*0.015,NL=[[0,-1],[-1,0],[0,1],[1,0]];
+    s+='<path class="tick" d="'+cr.map(c=>{const[na,nb]=NL[c.e],a=scr(c.P),b=scr([c.P[0]+(na*r[0]+nb*u[0])*len,c.P[1]+(na*r[1]+nb*u[1])*len]);return`M${a.x.toFixed(1)},${a.y.toFixed(1)}L${b.x.toFixed(1)},${b.y.toFixed(1)}`}).join('')+'"/>';
+  }
+  s+=handle(rh,'rot','grab','hr');
+  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+  s+=`<text class="lab" x="${((Math.min(...xs)+Math.max(...xs))/2).toFixed(1)}" y="${(Math.max(...ys)+22).toFixed(1)}">${esc(sheet().label)} · 1:${sp(scaleN())}</text>`;
+  ov.innerHTML=s;
+}
+map.on('move resize',draw);
+map.on('zoomstart',()=>{ov.style.visibility='hidden'});
+map.on('zoomend',()=>{ov.style.visibility='';draw();$('detail')&&renderDetail()});
+
+const mouseCRS=e=>{const ll=map.containerPointToLatLng(map.mouseEventToContainerPoint(e));return fwd([ll.lng,ll.lat])};
+let drag=null,raf=0;
+ov.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('[data-h]');if(!el)return;
+  e.preventDefault();e.stopPropagation();
+  drag={h:el.dataset.h,P0:mouseCRS(e),s:{cx:S.cx,cy:S.cy,w:S.w,rot:S.rot,fh:S.fh}};
+  map.dragging.disable();document.body.classList.add('dragging');
+});
+window.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const P=mouseCRS(e),s=drag.s,{r,u}=basis(s.rot),asp=aspect(),h0=s.w/asp,h=drag.h;
+  if(h==='move'){S.cx=s.cx+P[0]-drag.P0[0];S.cy=s.cy+P[1]-drag.P0[1]}
+  else if(h==='rot'){const st=e.shiftKey?15:0.5;S.rot=normRot(Math.round(Math.atan2(P[0]-s.cx,P[1]-s.cy)/D2R/st)*st)}
+  else if(h[0]==='c'){
+    const[sa,sb]=C4[+h[1]];
+    if(e.altKey){const d=[P[0]-s.cx,P[1]-s.cy];S.w=Math.max(MIN,2*Math.abs(dot(d,r)),2*Math.abs(dot(d,u))*asp);S.cx=s.cx;S.cy=s.cy}
+    else{
+      const A=[s.cx-sa*s.w/2*r[0]-sb*h0/2*u[0],s.cy-sa*s.w/2*r[1]-sb*h0/2*u[1]],d=[P[0]-A[0],P[1]-A[1]];
+      const w=Math.max(MIN,dot(d,r)*sa,dot(d,u)*sb*asp),hh=w/asp;
+      S.w=w;S.cx=A[0]+sa*w/2*r[0]+sb*hh/2*u[0];S.cy=A[1]+sa*w/2*r[1]+sb*hh/2*u[1];
+    }
+  } else if(h[0]==='e'){
+    const[ea,eb]=E4[+h[1]];
+    if(ea){const A=[s.cx-ea*s.w/2*r[0],s.cy-ea*s.w/2*r[1]],w=Math.max(MIN,dot([P[0]-A[0],P[1]-A[1]],r)*ea);
+      S.w=w;S.cx=A[0]+ea*w/2*r[0];S.cy=A[1]+ea*w/2*r[1];S.fh=clamp(S.fw*h0/w,10,5000)}
+    else{const A=[s.cx-eb*h0/2*u[0],s.cy-eb*h0/2*u[1]],hh=Math.max(MIN,dot([P[0]-A[0],P[1]-A[1]],u)*eb);
+      S.cx=A[0]+eb*hh/2*u[0];S.cy=A[1]+eb*hh/2*u[1];S.fh=clamp(S.fw*hh/s.w,10,5000)}
+  }
+  draw();
+  if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderPanel(false)});
+});
+window.addEventListener('pointerup',()=>{
+  if(!drag)return;drag=null;map.dragging.enable();document.body.classList.remove('dragging');
+  autoZone();refresh();
+});
+
+/* ---------- tile plan ---------- */
+function toPxF(W,H){const{w,h}=dims(),{r,u}=basis();return p=>{const d=[p[0]-S.cx,p[1]-S.cy];return[(dot(d,r)/w+.5)*W,(.5-dot(d,u)/h)*H]}}
+function plan(W,H){
+  const s=src(),ll=inv([S.cx,S.cy]),g=groundW()/W,cl=Math.cos(ll[1]*D2R);
+  const res=z=>2*HALF*cl/(256*2**z);
+  const ideal=Math.ceil(Math.log2(2*HALF*cl/(256*g))-0.25);
+  let z=S.zMode==='fixed'?Math.round(+S.zFix||0):ideal+(+S.zOff||0);
+  const asked=z;z=clamp(z,0,s.max);
+  const m=outline(8).map(p=>merc.fwd(inv(p))),xs=m.map(p=>p[0]),ys=m.map(p=>p[1]);
+  const X0=Math.min(...xs),X1=Math.max(...xs),Y0=Math.min(...ys),Y1=Math.max(...ys);
+  const cap=s.cap||2500,tp=toPxF(W,H),mc=(X,Y)=>tp(S.crs==='merc'?[X,Y]:fwd(merc.inv([X,Y])));
+  let reduced=false,tiles;
+  for(;;){
+    const n=2**z,T=2*HALF/n,rg=[Math.floor((X0+HALF)/T),Math.floor((X1+HALF)/T),clamp(Math.floor((HALF-Y1)/T),0,n-1),clamp(Math.floor((HALF-Y0)/T),0,n-1)];
+    tiles=[];
+    if((rg[1]-rg[0]+1)*(rg[3]-rg[2]+1)<=cap*2.5||z===0){
+      for(let y=rg[2];y<=rg[3];y++)for(let x=rg[0];x<=rg[1];x++){
+        const X=-HALF+x*T,Y=HALF-y*T,q=[mc(X,Y),mc(X+T,Y),mc(X,Y-T),mc(X+T,Y-T)],qx=q.map(p=>p[0]),qy=q.map(p=>p[1]);
+        if(Math.max(...qx)<0||Math.min(...qx)>W||Math.max(...qy)<0||Math.min(...qy)>H)continue;
+        tiles.push({x:((x%n)+n)%n,y,q});
+      }
+      if(tiles.length<=cap||z===0)break;
+    }
+    z--;reduced=true;
+  }
+  return{z,ideal,asked,tiles,srcRes:res(z),outRes:g,reduced,soft:res(z)>g*1.6,max:s.max};
+}
+
+/* ---------- coordinate grid ---------- */
+const N_IN=[[0,1],[-1,0],[0,-1],[1,0]];   // inward normal (output px) for edges top, right, bottom, left
+const hit=(a,b,p=0)=>a[0]<b[0]+b[2]+p&&b[0]<a[0]+a[2]+p&&a[1]<b[1]+b[3]+p&&b[1]<a[1]+a[3]+p;
+const fmtAng=d=>d>=1-1e-9?trim(d)+'°':d>=1/60-1e-9?trim(d*60)+'′':trim(d*3600)+'″';
+function gridSpec(){
+  const geo=S.gridSys==='geo',g2c=geo?(x,y)=>fwd([x,y]):(x,y)=>[x,y],c2g=geo?p=>inv(p):p=>p;
+  const o=outline(24).map(c2g),xs=o.map(p=>p[0]),ys=o.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),man=parseFloat(S.gridInt);
+  let sx,sy;
+  if(geo){
+    const cand=[1,2,5,10,15,30].map(s=>s/3600).concat([1,2,5,10,15,30].map(s=>s/60),[1,2,5,10]);
+    const pick=span=>{const t=span/5;return cand.reduce((a,b)=>Math.abs(Math.log(b/t))<Math.abs(Math.log(a/t))?b:a)};
+    sx=man>0?man/60:pick(x1-x0);sy=man>0?man/60:pick(y1-y0);
+  }else{const t=S.w/5,p=10**Math.floor(Math.log10(t)),m=t/p;sx=sy=man>0?man:(m<1.5?1:m<3.5?2:m<7.5?5:10)*p}
+  return{geo,g2c,c2g,sx,sy,x0,x1,y0,y1};
+}
+function gridCross(G,N,tp){
+  const{w,h}=dims(),out=[];
+  for(let e=0;e<4;e++){
+    const[a0,b0]=C4[e],[a1,b1]=C4[(e+1)%4];let prev=null;
+    for(let j=0;j<=N;j++){
+      const t=j/N,P=at((a0+(a1-a0)*t)*w/2,(b0+(b1-b0)*t)*h/2),cur={P,g:G.c2g(P)};
+      if(prev)[[0,G.sx],[1,G.sy]].forEach(([k,st])=>{
+        const ka=Math.floor(prev.g[k]/st),kb=Math.floor(cur.g[k]/st);if(ka===kb)return;
+        const v=Math.max(ka,kb)*st,f=(v-prev.g[k])/(cur.g[k]-prev.g[k]),Q=[prev.P[0]+f*(cur.P[0]-prev.P[0]),prev.P[1]+f*(cur.P[1]-prev.P[1])];
+        const c={e,k,v,P:Q};if(tp)[c.x,c.y]=tp(Q);out.push(c);
+      });
+      prev=cur;
+    }
+  }
+  return out;
+}
+function gridLabel(c,G){
+  if(!G.geo)return sp(c.v)+(c.k?' N':' E');
+  const st=c.k?G.sy:G.sx,hs=c.k?(c.v<0?'S':'N'):(c.v<0?'W':'E'),s=Math.round(Math.abs(c.v)*3600),d=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60,p=n=>String(n).padStart(2,'0');
+  return st>=1-1e-9?`${d}°${hs}`:st>=1/60-1e-9?`${d}°${p(m)}'${hs}`:`${d}°${p(m)}'${p(x)}"${hs}`;
+}
+const pdfGridFits=sh=>S.fmt==='pdf'&&sh.m>=4.2+2.3*S.fs*0.72;
+function drawGridLines(ctx,W,H,G,dpi){
+  if(S.grid!=='lines')return;
+  const mm=dpi/25.4*S.fs,tp=toPxF(W,H);ctx.save();ctx.setTransform(1,0,0,1,0,0);
+  for(const k of[0,1]){
+    const st=k?G.sy:G.sx,[lo,hi]=k?[G.y0,G.y1]:[G.x0,G.x1],[olo,ohi]=k?[G.x0,G.x1]:[G.y0,G.y1];
+    for(let i=Math.ceil(lo/st-1e-9);i*st<=hi+1e-9;i++){
+      const V=i*st,path=()=>{ctx.beginPath();for(let j=0;j<=48;j++){const u=olo+(ohi-olo)*j/48,p=tp(k?G.g2c(u,V):G.g2c(V,u));j?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])}};
+      ctx.lineWidth=.6*mm;ctx.strokeStyle='rgba(255,255,255,.75)';path();ctx.stroke();
+      ctx.lineWidth=.25*mm;ctx.strokeStyle='#13242e';path();ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+function drawGridTicks(ctx,W,H,G,cross,occ,dpi){
+  const mm=dpi/25.4*S.fs,L=2.4*mm,th=2.3*mm,ink='#13242e';
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.font=`600 ${th}px Overpass, system-ui, sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  for(const c of cross){
+    const[nx,ny]=N_IN[c.e];
+    ctx.beginPath();ctx.moveTo(c.x,c.y);ctx.lineTo(c.x+nx*L,c.y+ny*L);
+    ctx.lineWidth=.7*mm;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.stroke();ctx.lineWidth=.3*mm;ctx.strokeStyle=ink;ctx.stroke();
+    const t=gridLabel(c,G),tw=ctx.measureText(t).width,off=L+.8*mm+th/2,cx=c.x+nx*off,cy=c.y+ny*off,vert=c.e%2===1;
+    const r=vert?[cx-th/2,cy-tw/2,th,tw]:[cx-tw/2,cy-th/2,tw,th];
+    if(r[0]<0||r[1]<0||r[0]+r[2]>W||r[1]+r[3]>H||occ.some(o=>hit(o,r,mm)))continue;
+    occ.push(r);ctx.save();ctx.translate(cx,cy);if(vert)ctx.rotate(-Math.PI/2);
+    ctx.lineWidth=.7*mm;ctx.strokeStyle='rgba(255,255,255,.9)';ctx.strokeText(t,0,0);ctx.fillStyle=ink;ctx.fillText(t,0,0);ctx.restore();
+  }
+  ctx.restore();
+}
+/* Grid ticks and labels in the PDF page margin, in mm; drawn by jsPDF for the file and by canvas for the preview.
+   meas(text) returns the text width in mm at size fz. Rotated labels read bottom to top. */
+function marginGrid(sh,W,H,G,cross,meas){
+  const[fw,fh]=sh.frame,m=sh.m,fz=2.3*S.fs,capH=fz*.72,L=1.8,occ=[],lines=[],texts=[];
+  for(const c of cross){
+    const X=m+c.x/W*fw,Y=m+c.y/H*fh,[nx,ny]=N_IN[c.e];lines.push([X,Y,X-nx*L,Y-ny*L]);
+    const t=gridLabel(c,G).replace(/ /g,' '),tw=meas(t);let r,tx;
+    if(c.e===0){const by=m-L-.8;r=[X-tw/2,by-capH,tw,capH];tx={t,x:X-tw/2,y:by}}
+    else if(c.e===2){const by=m+fh+L+.8+capH;r=[X-tw/2,by-capH,tw,capH];tx={t,x:X-tw/2,y:by}}
+    else if(c.e===3){const bx=m-L-.8;r=[bx-capH,Y-tw/2,capH,tw];tx={t,x:bx,y:Y+tw/2,rot:1}}
+    else{const bx=m+fw+L+.8+capH;r=[bx-capH,Y-tw/2,capH,tw];tx={t,x:bx,y:Y+tw/2,rot:1}}
+    if(r[0]<.5||r[1]<.5||r[0]+r[2]>sh.page[0]-.5||r[1]+r[3]>sh.page[1]-.5||occ.some(o=>hit(o,r,1)))continue;
+    occ.push(r);texts.push(tx);
+  }
+  return{lines,texts,fz};
+}
+
+/* ---------- panel ---------- */
+const groups={};Object.entries(SRC).forEach(([k,v])=>{(groups[v.g]=groups[v.g]||[]).push(`<option value="${k}">${esc(v.n)}</option>`)});
+$('src').innerHTML=Object.entries(groups).map(([g,o])=>`<optgroup label="${esc(g)}">${o.join('')}</optgroup>`).join('');
+function renderSrcNote(){
+  const k=SRC[S.src]&&SRC[S.src].key,s=src(),n=$('srcNote');
+  show('gkeyRow',k==='google');show('mtkeyRow',k==='maptiler');
+  const msg=k==='google'?'Uses Google’s Map Tiles API with your key; every tile counts against your quota. Google’s terms limit saving or exporting its imagery outside Google products, so check your use is allowed.'
+    :k==='maptiler'?'Every tile counts against your MapTiler quota. Check your plan covers commercial use.'
+    :S.src.startsWith('s2_')?'EOX licenses Sentinel-2 cloudless 2018 and later for non-commercial use only.':'';
+  n.innerHTML=(s.err?`<span class="warn">${esc(s.err)}</span><br>`:'')+esc(msg);
+}
+function setv(id,v){const e=$(id);if(e&&document.activeElement!==e&&e.value!==String(v))e.value=v}
+const show=(id,on)=>$(id).classList.toggle('hidden',!on);
+const press=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+const res=m=>m<1?trim(m*100)+' cm':trim(m)+' m';
+function renderDetail(){
+  const[W,H]=pxSize(),p=plan(W,H),s=src(),n=p.tiles.length*s.l.length;
+  const mb=W*H*3/1e6,big=W>16384||H>16384||W*H>250e6;
+  let t=`Tile zoom ${p.z}${S.zMode==='auto'?` (auto ${p.ideal}${+S.zOff?`, ${S.zOff>0?'+':'−'}${Math.abs(S.zOff)}`:''})`:` (auto would be ${p.ideal})`} · ${sp(n)} tiles · source pixel ${res(p.srcRes)}, output pixel ${res(p.outRes)} · map now at zoom ${trim(map.getZoom())}`;
+  if(S.fmt==='tif')t+=` · about ${sp(mb)} MB`;
+  const w=[],chosen=p.asked<p.ideal;
+  if(p.asked>p.max)w.push(`This source stops at zoom ${p.max}.`);
+  if(p.soft&&chosen)t+=' · coarser tiles by choice: labels and symbols print larger, detail is softer';
+  else if(p.soft)w.push('The tiles are coarser than the output pixels, so the image will look soft. Lower the dpi or pick a source with finer tiles.');
+  if(p.reduced)w.push('Tile count capped for this source, so detail was lowered.');
+  if(big)w.push('Too many pixels for a browser canvas. Lower the dpi or use a smaller sheet.');
+  $('detail').innerHTML=esc(t)+w.map(x=>`<br><span class="warn">${esc(x)}</span>`).join('');
+  $('go').disabled=busy||big;
+}
+function renderPanel(full=true){
+  const sh=sheet(),[W,H]=pxSize(),ll=inv([S.cx,S.cy]),gw=groundW(),isP=!!PAPERS[S.preset],isR=!!RATIOS[S.preset],isF=S.preset==='free';
+  $('bigScale').textContent='1 : '+sp(scaleN());
+  $('bigSub').textContent=`${sh.label} · ${fmtLen(gw)} × ${fmtLen(gw/aspect())} on the ground`;
+  setv('preset',S.preset);press('orient',S.orient);show('orientRow',!isF);
+  show('marginF',isP);show('rwF',isR);show('fwF',isF);show('fhF',isF);
+  setv('margin',S.margin);setv('rw',trim(S.rw));setv('fw',trim(S.fw));setv('fh',trim(S.fh));setv('dpi',S.dpi);
+  $('sheetRead').textContent=`Page ${trim(sh.page[0])} × ${trim(sh.page[1])} mm · map ${trim(sh.frame[0])} × ${trim(sh.frame[1])} mm · ${sp(W)} × ${sp(H)} px at ${S.dpi} dpi`;
+  setv('scale',Math.round(scaleN()));$('lock').checked=S.lock;setv('gw',Math.round(gw));setv('rot',trim(S.rot));
+  setv('lat',ll[1].toFixed(6));setv('lon',ll[0].toFixed(6));
+  setv('crs',S.crs);show('zoneRow',S.crs==='utm');setv('zone',S.zone);setv('hemi',S.south?'S':'N');$('zoneAuto').checked=S.zoneAuto;
+  $('crsRead').textContent=S.crs==='utm'?`WGS 84 / UTM zone ${S.zone}${S.south?'S':'N'} (EPSG:${epsg()}). Rotation is measured from grid north.`:`WGS 84 / Pseudo-Mercator (EPSG:3857). Map units are stretched ${kf().toFixed(2)}× at this latitude; scale and scale bar use ground metres.`;
+  setv('src',S.src);show('customRow',S.src==='custom');setv('custom',S.custom);setv('customMax',S.customMax);setv('customAttr',S.customAttr);
+  setv('zMode',S.zMode);setv('zOff',String(S.zOff));setv('zFix',S.zFix);show('zOffF',S.zMode==='auto');show('zFixF',S.zMode==='fixed');
+  press('fmt',S.fmt);$('go').textContent='Export '+{pdf:'PDF',png:'PNG',tif:'GeoTIFF'}[S.fmt];
+  const tif=S.fmt==='tif';show('tifNote',tif);show('neatF',S.fmt==='pdf');show('geopdfF',S.fmt==='pdf');show('wldF',S.fmt==='png');
+  show('barRow',S.bar);show('legBox',S.leg);
+  ['barStyle','barUnits','barPos','legTitle','legPos','legNotes'].forEach(k=>setv(k,S[k]));
+  ['barRatio','leg','legCrs','legScale','legSrc','legDate'].forEach(k=>{$(k).checked=!!S[k]});
+  setv('gkey',S.gkey);setv('mtkey',S.mtkey);renderSrcNote();
+  setv('grid',S.grid);setv('gridSys',S.gridSys);setv('gridInt',S.gridInt);
+  const gon=S.grid!=='off';show('gridSysF',gon);show('gridIntF',gon);show('gridRead',gon);
+  $('gridIntL').textContent=S.gridSys==='geo'?'Interval (minutes)':'Interval (m)';
+  if(gon){const G=gridSpec(),iv=G.geo?(G.sx===G.sy?fmtAng(G.sx):`${fmtAng(G.sx)} longitude × ${fmtAng(G.sy)} latitude`):fmtLen(G.sx);
+    $('gridRead').textContent=`Grid every ${iv}${S.gridInt?'':' (auto)'} · labels ${pdfGridFits(sh)?'in the page margin':S.fmt==='pdf'?'inside the frame (margin too narrow for them)':'inside the frame edge'}`}
+  ['north','bar','attr','neat','wld','geopdf'].forEach(k=>{$(k).checked=!!S[k]});setv('title',S.title);setv('fs',String(S.fs));setv('fname',S.fname);
+  if(full){renderDetail();renderCorners()}
+}
+function corners(){const{w,h}=dims();return C4.map(([a,b])=>{const p=at(a*w/2,b*h/2),g=inv(p);return{x:p[0],y:p[1],lon:g[0],lat:g[1]}})}
+function renderCorners(){
+  const nm=['Top left','Top right','Bottom right','Bottom left'],xl=S.crs==='utm'?['Easting','Northing']:['X','Y'];
+  $('corners').innerHTML=`<tr><th>Corner</th><th>Lat</th><th>Lon</th><th>${xl[0]}</th><th>${xl[1]}</th></tr>`+corners().map((c,i)=>`<tr><td>${nm[i]}</td><td>${c.lat.toFixed(5)}</td><td>${c.lon.toFixed(5)}</td><td>${c.x.toFixed(1)}</td><td>${c.y.toFixed(1)}</td></tr>`).join('');
+}
+function refresh(full=true){normalize();draw();renderPanel(full);save()}
+
+/* ---------- inputs ---------- */
+const on=(id,ev,f)=>$(id).addEventListener(ev,f);
+const num=id=>parseFloat($(id).value);
+const keepScale=f=>()=>{const n=scaleN();f();if(!S.lock)S.w=n*sheet().frame[0]/1000*kf();refresh()};
+on('preset','change',()=>{const gw=groundW();S.preset=$('preset').value;S.w=gw*kf();refresh()});
+on('orient','click',e=>{const b=e.target.closest('button');if(!b)return;const gw=groundW();S.orient=b.dataset.v;S.w=gw*kf();refresh()});
+on('margin','change',keepScale(()=>{const v=num('margin');if(v>=0)S.margin=v}));
+on('rw','change',keepScale(()=>{const v=num('rw');if(v>=10)S.rw=v}));
+on('fw','change',keepScale(()=>{const v=num('fw');if(v>=10)S.fw=v}));
+on('fh','change',()=>{const v=num('fh');if(v>=10)S.fh=v;refresh()});
+on('dpi','change',()=>{S.dpi=+$('dpi').value;refresh()});
+on('scale','change',()=>{const v=num('scale');if(v>0){S.scaleN=v;S.w=v*sheet().frame[0]/1000*kf();refresh()}});
+on('lock','change',()=>{S.lock=$('lock').checked;if(S.lock)S.scaleN=Math.round(scaleN());refresh()});
+on('gw','change',()=>{const v=num('gw');if(v>0){S.w=v*kf();S.scaleN=scaleN();refresh()}});
+on('rot','change',()=>{const v=num('rot');if(isFinite(v)){S.rot=normRot(v);refresh()}});
+const ctrLL=()=>{const la=num('lat'),lo=num('lon');if(isFinite(la)&&isFinite(lo)){setCenter([lo,clamp(la,-84,84)]);refresh();map.panTo(toLL([S.cx,S.cy]))}};
+on('lat','change',ctrLL);on('lon','change',ctrLL);
+on('crs','change',()=>{if($('crs').value==='merc')setCRS('merc');else{const[z,s]=zoneOf(inv([S.cx,S.cy]));setCRS('utm',z,s)}refresh()});
+on('zone','change',()=>{const z=Math.round(num('zone'));if(z>=1&&z<=60){S.zoneAuto=false;setCRS('utm',z,S.south);refresh()}});
+on('hemi','change',()=>{S.zoneAuto=false;setCRS('utm',S.zone,$('hemi').value==='S');refresh()});
+on('zoneAuto','change',()=>{S.zoneAuto=$('zoneAuto').checked;autoZone();refresh()});
+on('src','change',async()=>{S.src=$('src').value;refresh();await setBase();refresh()});
+['gkey','mtkey'].forEach(id=>on(id,'change',async()=>{S[id]=$(id).value.trim();save();await setBase();refresh()}));
+on('grid','change',()=>{S.grid=$('grid').value;refresh()});
+on('gridSys','change',()=>{S.gridSys=$('gridSys').value;S.gridInt='';refresh()});
+on('gridInt','change',()=>{const v=num('gridInt');S.gridInt=v>0?String(v):'';refresh()});
+['custom','customMax','customAttr'].forEach(id=>on(id,'change',()=>{S[id]=$(id).value;setBase();refresh()}));
+on('zMode','change',()=>{S.zMode=$('zMode').value;if(S.zMode==='fixed'){const[W,H]=pxSize();S.zFix=plan(W,H).z}refresh()});
+on('zOff','change',()=>{S.zOff=+$('zOff').value;refresh()});
+on('zFix','change',()=>{const v=Math.round(num('zFix'));if(v>=0&&v<=23)S.zFix=v;refresh()});
+on('preview','click',()=>{const[W,H]=pxSize();map.setView(toLL([S.cx,S.cy]),plan(W,H).z)});
+on('fmt','click',e=>{const b=e.target.closest('button');if(!b)return;S.fmt=b.dataset.v;refresh()});
+['north','bar','attr','neat','wld','geopdf','barRatio','leg','legCrs','legScale','legSrc','legDate'].forEach(k=>on(k,'change',()=>{S[k]=$(k).checked;renderPanel(false);save()}));
+['barStyle','barUnits','barPos','legPos'].forEach(k=>on(k,'change',()=>{S[k]=$(k).value;save()}));
+['legTitle','legNotes'].forEach(k=>on(k,'input',()=>{S[k]=$(k).value;save()}));
+function renderLeg(){
+  const symOpts=SYM.map(([g,o])=>`<optgroup label="${g}">${o.map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</optgroup>`).join('');
+  $('legList').innerHTML=S.legItems.map((it,i)=>`<div class="leg" data-i="${i}"><select data-k="sym" aria-label="Symbol">${symOpts}</select><input type="color" data-k="col" value="${esc(/^#[0-9a-f]{6}$/i.test(it.col)?it.col:'#1f5fa8')}" aria-label="Colour"><input data-k="label" value="${esc(it.label||'')}" placeholder="Label" aria-label="Label"><button type="button" data-del aria-label="Remove entry">×</button></div>`).join('');
+  $('legList').querySelectorAll('.leg').forEach(r=>{r.querySelector('select').value=S.legItems[+r.dataset.i].sym||'circle'});
+}
+const legEdit=e=>{const r=e.target.closest('.leg'),k=e.target.dataset.k;if(!r||!k)return;S.legItems[+r.dataset.i][k]=e.target.value;save()};
+on('legList','input',legEdit);on('legList','change',legEdit);
+on('legList','click',e=>{if(!e.target.closest('[data-del]'))return;S.legItems.splice(+e.target.closest('.leg').dataset.i,1);renderLeg();save()});
+on('legAdd','click',()=>{const pal=['#d7301f','#1f6fd1','#e07b00','#1a8a4a','#7a3fc4','#13242e'];S.legItems.push({sym:'circle',col:pal[S.legItems.length%pal.length],label:''});renderLeg();save();
+  const ins=$('legList').querySelectorAll('input[data-k=label]');ins[ins.length-1].focus()});
+on('reset','click',()=>{try{localStorage.setItem(KEY,JSON.stringify({gkey:S.gkey,mtkey:S.mtkey}))}catch(e){}location.reload()});
+on('title','input',()=>{S.title=$('title').value;save()});
+on('fs','change',()=>{S.fs=+$('fs').value;save()});
+on('fname','input',()=>{S.fname=$('fname').value;save()});
+
+function viewCRS(){const sz=map.getSize(),c=m=>{const g=map.containerPointToLatLng(m);return fwd([g.lng,g.lat])};
+  const l=c([0,sz.y/2]),r=c([sz.x,sz.y/2]),t=c([sz.x/2,0]),b=c([sz.x/2,sz.y]),m=c([sz.x/2,sz.y/2]);
+  return{w:Math.hypot(r[0]-l[0],r[1]-l[1]),h:Math.hypot(t[0]-b[0],t[1]-b[1]),m}}
+on('here','click',()=>{const g=map.getCenter();setCenter([g.lng,g.lat]);refresh()});
+on('fit','click',()=>{const v=viewCRS(),a=aspect(),t=S.rot*D2R,cs=Math.abs(Math.cos(t)),sn=Math.abs(Math.sin(t));
+  const g=map.getCenter();setCenter([g.lng,g.lat]);
+  if(!S.lock)S.w=0.82*Math.min(v.w/(cs+sn/a),v.h/(sn+cs/a));refresh()});
+const zoomTo=()=>map.fitBounds(L.latLngBounds(outline(4).map(toLL)),{padding:[70,70]});
+on('zoomto','click',zoomTo);
+
+on('sf','submit',async e=>{
+  e.preventDefault();const q=$('q').value.trim(),box=$('results');box.innerHTML='';if(!q)return;
+  const m=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if(m){goTo(+m[1],+m[2]);return}
+  box.textContent='Searching…';
+  try{
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q='+encodeURIComponent(q));
+    const js=await r.json();box.innerHTML='';
+    if(!js.length){box.textContent='No match. Try a nearby town, or type "lat, lon".';return}
+    js.forEach(it=>{const b=document.createElement('button');b.type='button';b.textContent=it.display_name;b.onclick=()=>{box.innerHTML='';goTo(+it.lat,+it.lon)};box.appendChild(b)});
+  }catch(err){box.textContent='Search is unavailable (offline?). Type "lat, lon" instead.'}
+});
+function goTo(lat,lon){if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90)return;setCenter([lon,clamp(lat,-84,84)]);refresh();zoomTo()}
+
+window.addEventListener('keydown',e=>{
+  if(e.target.closest('input,select,textarea,button')||e.ctrlKey||e.metaKey)return;
+  const st=(e.shiftKey?0.1:0.01)*S.w,k=e.key;let hit=true;
+  if(k==='ArrowLeft')S.cx-=st;else if(k==='ArrowRight')S.cx+=st;else if(k==='ArrowUp')S.cy+=st;else if(k==='ArrowDown')S.cy-=st;
+  else if(k==='['||k==='{')S.rot=normRot(S.rot-(e.shiftKey?15:1));else if(k===']'||k==='}')S.rot=normRot(S.rot+(e.shiftKey?15:1));
+  else hit=false;
+  if(hit){e.preventDefault();refresh()}
+});
+
+const copy=async(t,btn)=>{const o=btn.textContent;try{await navigator.clipboard.writeText(t);btn.textContent='Copied'}catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();btn.textContent='Copied'}setTimeout(()=>btn.textContent=o,1400)};
+function extentJSON(){
+  const{w,h}=dims(),cs=corners(),ll=inv([S.cx,S.cy]),sh=sheet(),[W,H]=pxSize(),xs=cs.map(c=>c.x),ys=cs.map(c=>c.y),r6=v=>+v.toFixed(7),r2=v=>+v.toFixed(2);
+  return{crs:'EPSG:'+epsg(),center:{lon:r6(ll[0]),lat:r6(ll[1]),x:r2(S.cx),y:r2(S.cy)},rotation_deg_clockwise:+S.rot.toFixed(3),
+    width_crs:r2(w),height_crs:r2(h),ground_width_m:r2(groundW()),scale:'1:'+Math.round(scaleN()),sheet:sh.label,frame_mm:sh.frame.map(r2),
+    output_px:[W,H],dpi:S.dpi,bbox_crs:[r2(Math.min(...xs)),r2(Math.min(...ys)),r2(Math.max(...xs)),r2(Math.max(...ys))],
+    corners:['top_left','top_right','bottom_right','bottom_left'].reduce((o,k,i)=>(o[k]={lon:r6(cs[i].lon),lat:r6(cs[i].lat),x:r2(cs[i].x),y:r2(cs[i].y)},o),{})};
+}
+on('cpJson','click',e=>copy(JSON.stringify(extentJSON(),null,2),e.currentTarget));
+on('cpGeo','click',e=>{const ring=outline(8).map(p=>inv(p).map(v=>+v.toFixed(7)));ring.push(ring[0]);
+  copy(JSON.stringify({type:'Feature',properties:{scale:'1:'+Math.round(scaleN()),sheet:sheet().label,rotation_deg:S.rot,crs_of_export:'EPSG:'+epsg()},geometry:{type:'Polygon',coordinates:[ring]}}),e.currentTarget)});
+
+/* ---------- export ---------- */
+let busy=false,cancel=false;
+const status=t=>{$('status').textContent=t};
+const tick=()=>new Promise(r=>setTimeout(r,30));
+function loadImg(url){return new Promise(res=>{const i=new Image(),t=setTimeout(()=>{i.src='';res(null)},25000);i.crossOrigin='anonymous';i.onload=()=>{clearTimeout(t);res(i)};i.onerror=()=>{clearTimeout(t);res(null)};i.src=url})}
+const tileUrl=(tpl,z,x,y)=>tpl.replace('{z}',z).replace('{x}',x).replace('{-y}',2**z-1-y).replace('{y}',y).replace('{s}','a').replace('{r}','');
+async function pool(items,n,fn){let i=0;const run=async()=>{while(i<items.length&&!cancel){const k=i++;await fn(items[k])}};await Promise.all(Array.from({length:n},run))}
+let imgCache=new Map();
+const loadCached=u=>{if(!imgCache.has(u))imgCache.set(u,loadImg(u));return imgCache.get(u)};
+/* A tile that fails (beyond the source's real coverage) is filled from its parent, up to 4 levels up. */
+async function fetchTile(tpl,z,t){for(let d=0;d<=4&&z-d>=0;d++){const img=await(d?loadCached:loadImg)(tileUrl(tpl,z-d,t.x>>d,t.y>>d));if(img)return{img,d}}return null}
+function drawTile(ctx,r,t){
+  const{img,d}=r,n=img.naturalWidth||256,f=2**d,sn=n/f,sx=(t.x&(f-1))*sn,sy=(t.y&(f-1))*sn,[p0,p1,p2]=t.q;
+  ctx.setTransform((p1[0]-p0[0])/n,(p1[1]-p0[1])/n,(p2[0]-p0[0])/n,(p2[1]-p0[1])/n,p0[0],p0[1]);
+  ctx.drawImage(img,sx,sy,sn,sn,-0.25,-0.25,n+0.5,n+0.5);
+}
+function affine(W,H){const{w,h}=dims(),{r,u}=basis();return{A:r[0]*w/W,B:-u[0]*h/H,C:S.cx-.5*r[0]*w+.5*u[0]*h,D:r[1]*w/W,E:-u[1]*h/H,F:S.cy-.5*r[1]*w+.5*u[1]*h}}
+function worldFile(W,H){const f=affine(W,H);return[f.A,f.D,f.B,f.E,f.C+f.A/2+f.B/2,f.F+f.D/2+f.E/2].map(v=>v.toFixed(10)).join('\r\n')+'\r\n'}
+function wkt(){
+  const g='GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
+  if(S.crs==='merc')return`PROJCS["WGS_1984_Web_Mercator_Auxiliary_Sphere",${g},PROJECTION["Mercator_Auxiliary_Sphere"],PARAMETER["False_Easting",0.0],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",0.0],PARAMETER["Standard_Parallel_1",0.0],PARAMETER["Auxiliary_Sphere_Type",0.0],UNIT["Meter",1.0]]`;
+  return`PROJCS["WGS_1984_UTM_Zone_${S.zone}${S.south?'S':'N'}",${g},PROJECTION["Transverse_Mercator"],PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",${S.south?'10000000.0':'0.0'}],PARAMETER["Central_Meridian",${-183+6*S.zone}.0],PARAMETER["Scale_Factor",0.9996],PARAMETER["Latitude_Of_Origin",0.0],UNIT["Meter",1.0]]`;
+}
+// ISO 32000 geospatial page data (read by Avenza Maps, GDAL/QGIS, Acrobat): a viewport over the map frame whose
+// unit-square corners (LPTS, y up) are tied to the frame corners' lat/lon (GPTS, latitude first), with the export CRS.
+function geoPDF(doc,sh){
+  const k=72/25.4,[pw,ph]=sh.page,[fw,fh]=sh.frame,m=sh.m,c=corners(),f=v=>v.toFixed(3);   // corners: TL, TR, BR, BL
+  const bb=[m*k,(ph-m-fh)*k,(m+fw)*k,(ph-m)*k].map(f).join(' ');
+  const g=[c[0],c[3],c[2],c[1]].map(q=>q.lat.toFixed(9)+' '+q.lon.toFixed(9)).join(' ');   // order of LPTS: TL, BL, BR, TR
+  const vp=`/VP [<< /Type /Viewport /Name (Map) /BBox [${bb}] /Measure << /Type /Measure /Subtype /GEO /Bounds [0 1 0 0 1 0 1 1] /GPTS [${g}] /LPTS [0 1 0 0 1 0 1 1] /GCS << /Type /PROJCS /EPSG ${epsg()} /WKT (${wkt()}) >> /PDU [/M /SQM /DEG] >> >>]`;
+  doc.internal.events.subscribe('putPage',()=>doc.internal.write(vp));
+}
+function tiff(ctx,W,H){
+  const rowB=W*3,rps=Math.max(1,Math.floor(262144/rowB)),ns=Math.ceil(H/rps);
+  const off=new Array(ns).fill(0),cnt=off.map((_,i)=>Math.min(rps,H-i*rps)*rowB),f=affine(W,H),T=[];
+  const add=(tag,type,v)=>T.push({tag,type,v:Array.isArray(v)?v:[v]});
+  add(256,4,W);add(257,4,H);add(258,3,[8,8,8]);add(259,3,1);add(262,3,2);add(273,4,off);add(277,3,3);add(278,4,rps);add(279,4,cnt);
+  add(282,5,[S.dpi,1]);add(283,5,[S.dpi,1]);add(284,3,1);add(296,3,2);
+  if(Math.abs(f.B)<1e-12&&Math.abs(f.D)<1e-12){add(33550,12,[f.A,-f.E,0]);add(33922,12,[0,0,0,f.C,f.F,0])}
+  else add(34264,12,[f.A,f.B,0,f.C,f.D,f.E,0,f.F,0,0,0,0,0,0,0,1]);
+  add(34735,3,[1,1,0,4,1024,0,1,1,1025,0,1,1,3072,0,1,epsg(),3076,0,1,9001]);
+  T.sort((a,b)=>a.tag-b.tag);
+  const SZ={3:2,4:4,5:4,12:8};let p=8+2+T.length*12+4;
+  for(const t of T){t.n=t.type===5?t.v.length/2:t.v.length;const by=t.v.length*SZ[t.type];if(by>4){t.o=p;p+=by;p+=p&1}}
+  const ds=p;off.forEach((_,i)=>{off[i]=ds+i*rps*rowB});
+  const buf=new ArrayBuffer(ds+W*H*3),dv=new DataView(buf);
+  dv.setUint16(0,0x4949);dv.setUint16(2,42,true);dv.setUint32(4,8,true);dv.setUint16(8,T.length,true);
+  const wr=(pos,type,v)=>v.forEach((x,i)=>{if(type===3)dv.setUint16(pos+i*2,x,true);else if(type===12)dv.setFloat64(pos+i*8,x,true);else dv.setUint32(pos+i*4,x,true)});
+  let q=10;for(const t of T){dv.setUint16(q,t.tag,true);dv.setUint16(q+2,t.type,true);dv.setUint32(q+4,t.n,true);if(t.o!==undefined){dv.setUint32(q+8,t.o,true);wr(t.o,t.type,t.v)}else wr(q+8,t.type,t.v);q+=12}
+  dv.setUint32(q,0,true);
+  const px=new Uint8Array(buf,ds);let k=0;
+  for(let y=0;y<H;y+=256){const d=ctx.getImageData(0,y,W,Math.min(256,H-y)).data;for(let i=0;i<d.length;i+=4){px[k++]=d[i];px[k++]=d[i+1];px[k++]=d[i+2]}}
+  return buf;
+}
+function nice(v){const p=10**Math.floor(Math.log10(v));for(const m of[5,2.5,2,1])if(m*p<=v)return m*p;return p}
+const SYM=[['Points',[['circle','Circle'],['square','Square'],['triangle','Triangle'],['diamond','Diamond'],['star','Star'],['cross','Cross']]],
+  ['Lines',[['line','Solid line'],['dash','Dashed line'],['dot','Dotted line']]],['Areas',[['fill','Filled area'],['outline','Outlined area'],['hatch','Hatched area']]]];
+const INK='#13242e';
+/* Legend swatch, 6 × 3.6 mm, top-left at x,y. */
+function drawSym(ctx,t,col,x,y,mm){
+  const w=6*mm,h=3.6*mm,cx=x+w/2,cy=y+h/2,r=1.35*mm;
+  ctx.save();ctx.fillStyle=col;ctx.strokeStyle=col;ctx.lineJoin='round';ctx.lineCap='round';
+  const poly=a=>{ctx.beginPath();a.forEach(([u,v],i)=>i?ctx.lineTo(cx+u*r,cy+v*r):ctx.moveTo(cx+u*r,cy+v*r));ctx.closePath()};
+  const pt=()=>{ctx.fill();ctx.lineWidth=.2*mm;ctx.strokeStyle=INK;ctx.stroke()};
+  if(t==='circle'){ctx.beginPath();ctx.arc(cx,cy,r,0,7);pt()}
+  else if(t==='square')poly([[-.95,-.95],[.95,-.95],[.95,.95],[-.95,.95]]),pt();
+  else if(t==='triangle')poly([[0,-1.15],[1.1,.85],[-1.1,.85]]),pt();
+  else if(t==='diamond')poly([[0,-1.25],[1.05,0],[0,1.25],[-1.05,0]]),pt();
+  else if(t==='star'){const a=[];for(let i=0;i<10;i++){const q=i%2?.5:1.3,an=-Math.PI/2+i*Math.PI/5;a.push([Math.cos(an)*q,Math.sin(an)*q])}poly(a);pt()}
+  else if(t==='cross'){ctx.lineWidth=.55*mm;ctx.beginPath();ctx.moveTo(cx-r,cy-r);ctx.lineTo(cx+r,cy+r);ctx.moveTo(cx+r,cy-r);ctx.lineTo(cx-r,cy+r);ctx.stroke()}
+  else if(t==='line'||t==='dash'||t==='dot'){ctx.lineWidth=(t==='dot'?.75:.6)*mm;ctx.setLineDash(t==='dash'?[1.6*mm,.9*mm]:t==='dot'?[.01,1.05*mm]:[]);ctx.beginPath();ctx.moveTo(x+.5*mm,cy);ctx.lineTo(x+w-.5*mm,cy);ctx.stroke()}
+  else if(t==='fill'){ctx.globalAlpha=.35;ctx.fillRect(x,y,w,h);ctx.globalAlpha=1;ctx.lineWidth=.35*mm;ctx.strokeRect(x,y,w,h)}
+  else if(t==='outline'){ctx.lineWidth=.45*mm;ctx.strokeRect(x+.25*mm,y+.25*mm,w-.5*mm,h-.5*mm)}
+  else if(t==='hatch'){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.lineWidth=.25*mm;ctx.beginPath();for(let k=-h;k<w;k+=.9*mm){ctx.moveTo(x+k,y+h);ctx.lineTo(x+k+h,y)}ctx.stroke();ctx.restore();ctx.lineWidth=.35*mm;ctx.strokeRect(x,y,w,h)}
+  ctx.restore();
+}
+/* Scale bar rows: one per unit system, each with its own nice length. */
+function barRows(W){
+  const gpp=groundW()/W,target=0.2*W*gpp*(S.barStyle==='classic'?.8:1),rows=[];
+  if(S.barUnits!=='imp'){const L=nice(target),km=L>=1000;rows.push({bw:L/gpp,L:km?L/1000:L,u:km?'km':'m'})}
+  if(S.barUnits!=='m'){if(target>=804.672){const mi=nice(target/1609.344);rows.push({bw:mi*1609.344/gpp,L:mi,u:'mi'})}else{const f=nice(target*3.28084);rows.push({bw:f/3.28084/gpp,L:f,u:'ft'})}}
+  return rows;
+}
+function scaleBarBlock(ctx,W,mm,F){
+  const t3=v=>String(+v.toFixed(3)),rows=barRows(W),st=S.barStyle,pad=3*mm,lab=3.1*mm,bh=(st==='double'?2.2:st==='alt'||st==='classic'?1.4:.9)*mm,gap=1.6*mm;
+  ctx.font=F(600,2.6);
+  const ends=rows.map(r=>ctx.measureText(`${trim(r.L)} ${r.u}`).width),ext=st==='classic'?Math.max(...rows.map(r=>r.bw/4)):0;
+  const ratio=S.barRatio?`1:${sp(scaleN())} at ${sheet().label}`:'';ctx.font=F(400,2.6);const rw=ratio?ctx.measureText(ratio).width:0;
+  const lead=2*mm+ext,rowH=lab+bh+gap,body=Math.max(...rows.map((r,i)=>r.bw+ends[i]/2));
+  const w=pad*2+Math.max(lead+body,rw),h=pad*2+rows.length*rowH-gap+(ratio?3.8*mm:0);
+  const draw=(x,y)=>{
+    const x0=x+pad+lead;ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    rows.forEach((r,i)=>{
+      const by=y+pad+lab+i*rowH,bw=r.bw,seg=bw/4,lbl=(t,px)=>{ctx.fillStyle=INK;ctx.font=F(600,2.6);ctx.fillText(t,px,by-1.1*mm)};
+      ctx.strokeStyle=INK;ctx.lineWidth=.25*mm;
+      if(st==='alt'||st==='classic'){
+        for(let k=0;k<4;k++){ctx.fillStyle=k%2?'#fff':INK;ctx.fillRect(x0+k*seg,by,seg,bh)}ctx.strokeRect(x0,by,bw,bh);
+        if(st==='classic'){const e=seg,sub=e/5;for(let k=0;k<5;k++){ctx.fillStyle=k%2?INK:'#fff';ctx.fillRect(x0-e+k*sub,by,sub,bh)}ctx.strokeRect(x0-e,by,e,bh);lbl(t3(r.L/4),x0-e)}
+      }else if(st==='double'){
+        const hh=bh/2;for(let k=0;k<4;k++){ctx.fillStyle=k%2?'#fff':INK;ctx.fillRect(x0+k*seg,by,seg,hh);ctx.fillStyle=k%2?INK:'#fff';ctx.fillRect(x0+k*seg,by+hh,seg,hh)}ctx.strokeRect(x0,by,bw,bh);
+      }else if(st==='ticks'){
+        ctx.lineWidth=.35*mm;ctx.beginPath();ctx.moveTo(x0,by+bh);ctx.lineTo(x0+bw,by+bh);
+        for(let k=0;k<=4;k++){const tl=(k===0||k===4?1.7:k===2?1.3:.9)*mm;ctx.moveTo(x0+k*seg,by+bh);ctx.lineTo(x0+k*seg,by+bh-tl)}ctx.stroke();
+      }else{ctx.fillStyle=INK;ctx.fillRect(x0,by,bw,bh)}
+      lbl('0',x0);if(st!=='simple')lbl(t3(r.L/2),x0+bw/2);lbl(`${t3(r.L)} ${r.u}`,x0+bw);
+    });
+    if(ratio){ctx.textAlign='left';ctx.font=F(400,2.6);ctx.fillStyle=INK;ctx.fillText(ratio,x+pad,y+h-pad)}
+  };
+  return{w,h,draw};
+}
+function legendBlock(ctx,mm,F){
+  const items=S.legItems.filter(i=>String(i.label||'').trim()),info=[];
+  if(S.legCrs)info.push(S.crs==='utm'?`WGS 84 / UTM zone ${S.zone}${S.south?'S':'N'} (EPSG:${epsg()})`:'WGS 84 / Pseudo-Mercator (EPSG:3857)');
+  if(S.legScale)info.push(`Scale 1:${sp(scaleN())} at ${sheet().label}`);
+  if(S.legSrc)info.push('Basemap: '+(S.src==='custom'?(S.customAttr||'custom tiles'):SRC[S.src].n));
+  if(S.legDate)info.push('Date: '+new Date().toLocaleDateString('en-CA'));
+  String(S.legNotes||'').split('\n').map(t=>t.trim()).filter(Boolean).forEach(t=>info.push(t));
+  const title=String(S.legTitle||'').trim();
+  if(!title&&!items.length&&!info.length)return null;
+  const pad=3*mm,rowH=4.8*mm,infoH=3.5*mm,tH=title?5.6*mm:0,sw=6*mm,sg=2.2*mm;
+  ctx.font=F(800,3.2);const tw=title?ctx.measureText(title).width:0;
+  ctx.font=F(400,2.6);const lw=Math.max(0,...items.map(i=>ctx.measureText(i.label.trim()).width));
+  ctx.font=F(400,2.2);const iw=Math.max(0,...info.map(t=>ctx.measureText(t).width));
+  const split=items.length&&info.length?2*mm:0;
+  const w=pad*2+Math.max(tw,items.length?sw+sg+lw:0,iw),h=pad*2+tH+items.length*rowH+split+info.length*infoH-(items.length||info.length?.6*mm:0);
+  const draw=(x,y)=>{
+    ctx.strokeStyle=INK;ctx.lineWidth=.25*mm;ctx.strokeRect(x,y,w,h);
+    ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.fillStyle=INK;let cy=y+pad;
+    if(title){ctx.font=F(800,3.2);ctx.fillText(title,x+pad,cy+3.2*mm);cy+=tH}
+    items.forEach(i=>{drawSym(ctx,i.sym,i.col||'#1f5fa8',x+pad,cy+.1*mm,mm);ctx.fillStyle=INK;ctx.font=F(400,2.6);ctx.fillText(i.label.trim(),x+pad+sw+sg,cy+2.9*mm);cy+=rowH});
+    if(split){ctx.beginPath();ctx.moveTo(x+pad,cy+.2*mm);ctx.lineTo(x+w-pad,cy+.2*mm);ctx.lineWidth=.15*mm;ctx.stroke();cy+=split}
+    ctx.font=F(400,2.2);ctx.fillStyle='#3d4d55';info.forEach(t=>{ctx.fillText(t,x+pad,cy+2.4*mm);cy+=infoH});
+  };
+  return{w,h,draw};
+}
+/* Everything drawn on the map image. Items stack inward from the four corners (and bottom centre) so they never overlap. */
+function furniture(ctx,W,H,s,occ,dpi){
+  const mm=dpi/25.4*S.fs,pad=4*mm,gap=2.5*mm,F=(wt,sz)=>`${wt} ${sz*mm}px Overpass, system-ui, sans-serif`;
+  ctx.setTransform(1,0,0,1,0,0);ctx.textBaseline='alphabetic';ctx.textAlign='left';ctx.setLineDash([]);
+  const stack={tl:pad,tr:pad,bl:pad,br:pad,bc:pad};
+  const place=(c,w,h)=>{const x=c==='bc'?(W-w)/2:c[1]==='l'?pad:W-pad-w,y=c[0]==='t'?stack[c]:H-stack[c]-h;stack[c]+=h+gap;occ.push([x,y,w,h]);return[x,y]};
+  const box=(x,y,w,h,a=.9)=>{ctx.fillStyle=`rgba(255,255,255,${a})`;ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,mm);else ctx.rect(x,y,w,h);ctx.fill()};
+  if(S.attr){ctx.font=F(400,2.2);const t=s.a,w=ctx.measureText(t).width+3*mm,h=4.4*mm,[x,y]=place('br',w,h);box(x,y,w,h);ctx.fillStyle=INK;ctx.fillText(t,x+1.5*mm,y+3.2*mm)}
+  if(S.title){ctx.font=F(800,5);const w=ctx.measureText(S.title).width+6*mm,h=8.4*mm,[x,y]=place('tl',w,h);box(x,y,w,h);ctx.fillStyle=INK;ctx.fillText(S.title,x+3*mm,y+6*mm)}
+  if(S.north){
+    const c=inv([S.cx,S.cy]),[a,b]=local(fwd([c[0],Math.min(c[1]+0.01,85)])),ang=Math.atan2(a,b),[bx,by]=place('tr',21*mm,21*mm),x=bx+10.5*mm,y=by+10.5*mm;
+    ctx.save();ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.arc(x,y,10.5*mm,0,7);ctx.fill();ctx.translate(x,y);ctx.rotate(ang);
+    ctx.lineWidth=.3*mm;ctx.strokeStyle=INK;ctx.lineJoin='round';
+    [[1,'#fff'],[-1,INK]].forEach(([sg,fc])=>{ctx.beginPath();ctx.moveTo(0,-6*mm);ctx.lineTo(sg*3.2*mm,4.5*mm);ctx.lineTo(0,2.5*mm);ctx.closePath();ctx.fillStyle=fc;ctx.fill();ctx.stroke()});
+    ctx.fillStyle=INK;ctx.font=F(800,3.2);ctx.textAlign='center';ctx.fillText('N',0,-6.9*mm);ctx.restore();
+  }
+  if(S.bar){const b=scaleBarBlock(ctx,W,mm,F),[x,y]=place(S.barPos,b.w,b.h);box(x,y,b.w,b.h);b.draw(x,y)}
+  if(S.leg){const b=legendBlock(ctx,mm,F);if(b){const[x,y]=place(S.legPos,b.w,b.h);box(x,y,b.w,b.h,.94);b.draw(x,y)}}
+}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+function fileName(){const t=S.fname.trim().replace(/[\\/:*?"<>|]+/g,'-');return t||`map-${sheet().label.replace(/[^\w.]+/g,'-').replace(/-+$/,'')}-1-${Math.round(scaleN())}`}
+/* Renders the map frame (tiles, grid, furniture) at a given dpi. Used by both export and preview. */
+async function renderSheet(dpi){
+  const f=sheet().frame,W=Math.round(f[0]/25.4*dpi),H=Math.round(f[1]/25.4*dpi);
+  if(W>16384||H>16384||W*H>250e6)throw new Error('too many pixels for a browser canvas; lower the dpi');
+  await document.fonts.load('800 20px Overpass').catch(()=>{});
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
+  if(!ctx)throw new Error('the browser could not make a canvas this large');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.imageSmoothingQuality='high';
+  await prepare(S.src);
+  if(src().err)throw new Error(src().err);
+  const p=plan(W,H);await googleAttr(p.z);
+  const s=src(),total=p.tiles.length*s.l.length;let done=0,fail=0,up=0;imgCache=new Map();
+  if(!total)throw new Error('this source has no tile URL');
+  for(const tpl of s.l){
+    await pool(p.tiles,8,async t=>{const r=await fetchTile(tpl,p.z,t);done++;if(r){drawTile(ctx,r,t);if(r.d)up++}else fail++;
+      $('prog').value=done/total;status(`Fetching tiles: ${sp(done)} of ${sp(total)} at zoom ${p.z}`)});
+    if(cancel)throw new Error('cancelled');
+  }
+  imgCache=new Map();ctx.setTransform(1,0,0,1,0,0);
+  if(fail===total)throw new Error('no tiles loaded. The source may not allow exports (no CORS), the key or URL may be wrong, or you are offline');
+  const sh=sheet(),G=S.grid!=='off'?gridSpec():null,occ=[];
+  if(G)drawGridLines(ctx,W,H,G,dpi);
+  if(S.fmt!=='tif')furniture(ctx,W,H,s,occ,dpi);
+  const cross=G?gridCross(G,600,toPxF(W,H)):[],inPDF=!!G&&pdfGridFits(sh);
+  if(G&&!inPDF)drawGridTicks(ctx,W,H,G,cross,occ,dpi);
+  return{cv,ctx,W,H,p,fail,up,G,cross,inPDF,sh};
+}
+const startBusy=()=>{busy=true;cancel=false;$('go').disabled=true;$('pvBtn').disabled=true;show('cancel',true);show('prog',true);$('prog').value=0};
+const endBusy=()=>{busy=false;$('pvBtn').disabled=false;show('cancel',false);show('prog',false);renderDetail()};
+async function doExport(){
+  if(busy)return;startBusy();
+  try{
+    if(S.fmt==='pdf'&&!window.jspdf)throw new Error('the PDF library did not load (offline?)');
+    const{cv,ctx,W,H,p,fail,up,G,cross,inPDF,sh}=await renderSheet(S.dpi),name=fileName();let ext=S.fmt;
+    status('Writing file…');await tick();
+    if(S.fmt==='png'){
+      const b=await new Promise(r=>cv.toBlob(r,'image/png'));if(!b)throw new Error('PNG encoding failed');dl(b,name+'.png');
+      if(S.wld){await tick();dl(new Blob([worldFile(W,H)],{type:'text/plain'}),name+'.pgw');await tick();dl(new Blob([wkt()],{type:'text/plain'}),name+'.prj')}
+    }else if(S.fmt==='tif'){ext='tif';dl(new Blob([tiff(ctx,W,H)],{type:'image/tiff'}),name+'.tif')}
+    else{
+      const[pw,ph]=sh.page,doc=new window.jspdf.jsPDF({orientation:pw>=ph?'landscape':'portrait',unit:'mm',format:[pw,ph],compress:true});
+      doc.setProperties({title:S.title||name,creator:'Mapsmith Map print'});
+      doc.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',sh.m,sh.m,sh.frame[0],sh.frame[1],undefined,'NONE');
+      if(S.neat){doc.setDrawColor(19,36,46);doc.setLineWidth(0.35);doc.rect(sh.m,sh.m,sh.frame[0],sh.frame[1])}
+      if(inPDF){
+        const fz=2.3*S.fs;doc.setFont('helvetica','normal');doc.setFontSize(fz*72/25.4);doc.setDrawColor(19,36,46);doc.setTextColor(19,36,46);doc.setLineWidth(.25);
+        const mg=marginGrid(sh,W,H,G,cross,t=>doc.getTextWidth(t));
+        mg.lines.forEach(l=>doc.line(...l));mg.texts.forEach(t=>doc.text(t.t,t.x,t.y,t.rot?{angle:90}:undefined));
+      }
+      if(S.geopdf)geoPDF(doc,sh);
+      doc.save(name+'.pdf');
+    }
+    status(`Saved ${name}.${ext} · ${sp(W)} × ${sp(H)} px · tile zoom ${p.z}${up?` · ${up} tiles filled from coarser zooms`:''}${fail?` · ${fail} tiles failed and are left blank`:''}`);
+  }catch(e){status(e.message==='cancelled'?'Export cancelled.':'Export failed: '+e.message)}
+  finally{endBusy()}
+}
+/* Preview: the same render at screen resolution; for PDF the whole page with margin, neatline and margin labels. */
+async function doPreview(){
+  if(busy)return;startBusy();
+  try{
+    const sh=sheet(),dpi=clamp(Math.floor(1500/(sh.page[0]/25.4)),30,Math.min(S.dpi,150));
+    const r=await renderSheet(dpi),pc=$('pvCv'),k=dpi/25.4,pdf=S.fmt==='pdf';
+    const[pw,ph]=pdf?sh.page:sh.frame;pc.width=Math.round(pw*k);pc.height=Math.round(ph*k);
+    const c=pc.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,pc.width,pc.height);
+    const m=pdf?sh.m:0;c.drawImage(r.cv,m*k,m*k,sh.frame[0]*k,sh.frame[1]*k);
+    if(pdf&&S.neat){c.strokeStyle=INK;c.lineWidth=.35*k;c.strokeRect(m*k,m*k,sh.frame[0]*k,sh.frame[1]*k)}
+    if(pdf&&r.inPDF){
+      const fz=2.3*S.fs;c.font=`${fz*k}px Helvetica, Arial, sans-serif`;
+      const mg=marginGrid(sh,r.W,r.H,r.G,r.cross,t=>c.measureText(t).width/k);
+      c.strokeStyle=INK;c.lineWidth=.25*k;c.fillStyle=INK;c.textAlign='left';c.textBaseline='alphabetic';
+      mg.lines.forEach(([a,b,d,e])=>{c.beginPath();c.moveTo(a*k,b*k);c.lineTo(d*k,e*k);c.stroke()});
+      mg.texts.forEach(t=>{c.save();c.translate(t.x*k,t.y*k);if(t.rot)c.rotate(-Math.PI/2);c.fillText(t.t,0,0);c.restore()});
+    }
+    $('pvCap').textContent=`Preview at ${dpi} dpi · ${sh.label} · 1:${sp(scaleN())} · the export uses ${S.dpi} dpi and finer tiles`;
+    show('pv',true);status('');
+  }catch(e){status(e.message==='cancelled'?'Preview cancelled.':'Preview failed: '+e.message)}
+  finally{endBusy()}
+}
+on('go','click',doExport);
+on('pvBtn','click',doPreview);
+on('pvClose','click',()=>show('pv',false));
+window.addEventListener('keydown',e=>{if(e.key==='Escape')show('pv',false)});
+on('cancel','click',()=>{cancel=true});
+
+/* ---------- collapsible panel sections (open/closed kept with the other settings) ---------- */
+if(!S.closed||typeof S.closed!=='object')S.closed={};
+document.querySelectorAll('.panel h2').forEach(h=>{
+  const key=h.textContent.trim(),body=document.createElement('div');body.className='secbody';
+  let n=h.nextSibling;while(n&&!(n.nodeType===1&&(n.tagName==='H2'||n.tagName==='FOOTER'))){const nx=n.nextSibling;body.appendChild(n);n=nx}
+  h.after(body);
+  const b=document.createElement('button');b.type='button';b.className='tog';b.textContent=key;h.textContent='';h.appendChild(b);
+  const apply=()=>{const c=!!S.closed[key];b.setAttribute('aria-expanded',String(!c));body.hidden=c};
+  b.addEventListener('click',()=>{S.closed[key]=!S.closed[key];apply();save()});apply();
+});
+
+/* ---------- resizable side panel (width kept with the other settings) ---------- */
+const app=document.querySelector('.app'),split=$('split');
+const setPW=w=>{S.panelW=Math.round(clamp(w,300,Math.max(300,Math.min(900,innerWidth*0.7))));app.style.setProperty('--pw',S.panelW+'px');map.invalidateSize({pan:false})};
+let sizing=null;
+split.addEventListener('pointerdown',e=>{e.preventDefault();sizing={x:e.clientX,w:S.panelW||390};split.setPointerCapture(e.pointerId);document.body.classList.add('sizing')});
+split.addEventListener('pointermove',e=>{if(!sizing)return;setPW(sizing.w+(sizing.x-e.clientX));draw()});
+const endSize=()=>{if(!sizing)return;sizing=null;document.body.classList.remove('sizing');save();refresh()};
+split.addEventListener('pointerup',endSize);split.addEventListener('pointercancel',endSize);
+split.addEventListener('dblclick',()=>{setPW(390);save();refresh()});
+split.addEventListener('keydown',e=>{const d=e.key==='ArrowLeft'?20:e.key==='ArrowRight'?-20:0;if(!d)return;e.preventDefault();setPW((S.panelW||390)+(e.shiftKey?d*4:d));save();draw()});
+window.addEventListener('resize',()=>{if(S.panelW)setPW(S.panelW)});
+const setFrameCol=c=>{if(/^#[0-9a-f]{6}$/i.test(c)){S.frameCol=c;document.documentElement.style.setProperty('--frame',c)}};
+on('frameCol','input',()=>{setFrameCol($('frameCol').value);save()});
+
+/* ---------- start ---------- */
+setPW(S.panelW||390);setFrameCol(S.frameCol||'#ff7a00');$('frameCol').value=S.frameCol;
+setBase();renderLeg();
+map.fitBounds(L.latLngBounds(outline(4).map(toLL)),{padding:[70,70]});
+refresh();
+window.__mf={S,plan,pxSize,extentJSON,tiff,affine,furniture,src};
+}
+</script>
+</body>
+</html>

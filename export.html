@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map export · Mapsmith</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+/* Companion to Map print (print.html), same look: an area on the map, one tile zoom, a georeferenced file out.
+   No paper, scale or map furniture. Output is Web Mercator, tiles placed 1:1 without resampling. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e3edf0);--mut:light-dark(#56656d,#97abb4);--rule:light-dark(#dedcc9,#243843);--brown:light-dark(#a8551b,#e39a5e);--acc:light-dark(#1f5fa8,#6aa7e8);--frame:#ff7a00;--field:light-dark(#fff,#12293a)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Overpass,system-ui,sans-serif;overflow:hidden}
+a{color:var(--acc)}
+.app{--pw:390px;display:grid;grid-template-columns:minmax(0,1fr) 8px var(--pw);height:100vh}
+.split{cursor:col-resize;background:var(--rule);position:relative;touch-action:none}
+.split::after{content:"";position:absolute;left:3px;top:50%;width:2px;height:36px;margin-top:-18px;border-radius:1px;background:var(--mut);opacity:.6}
+.split:hover,.split:focus-visible,body.sizing .split{background:var(--acc)}
+body.sizing,body.sizing *{cursor:col-resize!important;user-select:none}
+#map{background:#bfe3ee;position:relative}
+#map.drawing,#map.drawing *{cursor:crosshair!important}
+.panel{overflow-y:auto;border-left:1px solid var(--rule);padding:22px 20px 48px}
+h1{font-size:34px;line-height:1.05;font-weight:800;margin:0 0 6px;text-wrap:balance}
+.brand{display:inline-block;margin-bottom:4px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);text-decoration:none}.brand:hover{color:var(--acc)}
+h2{font-size:16px;font-weight:800;color:var(--brown);margin:22px 0 10px;padding-top:14px;border-top:1px solid var(--rule)}
+h2 .tog{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px;cursor:pointer;border-radius:4px}
+h2 .tog::after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 6px 4px 0;transition:transform .15s}
+h2 .tog[aria-expanded=false]::after{transform:rotate(-45deg);margin-bottom:0}
+h2 .tog:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.secbody[hidden]{display:none}
+p{margin:0}
+.lede{color:var(--mut);font-size:15px}
+.big{margin:16px 0 2px}
+#bigZ{display:block;font-size:34px;font-weight:800;line-height:1.1;white-space:nowrap}
+.read{font-size:14px;color:var(--mut);margin-top:8px}
+.by{margin-top:28px;padding-top:12px;border-top:1px solid var(--rule);font-size:13px;color:var(--mut)}
+.warn{color:var(--brown);font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px}
+label.f{display:grid;gap:3px;font-size:14px;color:var(--mut);flex:1 1 130px}
+label.f.wide{flex-basis:100%}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;min-height:44px;width:100%}
+button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--rule);background:var(--field);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:light-dark(#fff,#0d1c24)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.seg{display:flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden;flex:1 1 100%}
+.seg button{border:0;border-radius:0;flex:1;background:var(--field)}
+.seg button+button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#fmt{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:1px;background:var(--rule)}   /* five formats wrap to two rows when the panel is narrow */
+#fmt button+button{border-left:0}
+#fmt button{white-space:nowrap}
+.chk{display:flex;align-items:center;gap:8px;min-height:36px;font-size:15px;flex:1 1 45%}
+.chk input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--acc)}
+.zrow{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:end;flex:1 1 100%}
+.zrow button{padding:0;font-size:22px;line-height:1}
+.results button{display:block;width:100%;text-align:left;font-weight:400;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none}
+progress{width:100%;height:10px;margin-top:10px;accent-color:var(--acc)}
+.hidden{display:none!important}
+#ov{position:absolute;inset:0;width:100%;height:100%;z-index:450;pointer-events:none;overflow:visible}
+#ov .hit{pointer-events:all}
+#ov .mask{fill:rgba(13,28,36,.42)}
+#ov .body{fill:rgba(255,255,255,.05)}
+#ov .grip{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:move}
+#ov .grip:hover{stroke:color-mix(in srgb,var(--frame) 30%,transparent)}
+#ov .edge{fill:none;stroke:var(--frame);stroke-width:2.5}
+#ov .hc{fill:#fff;stroke:var(--frame);stroke-width:2.5}
+#ov .lab{font:800 13px Overpass,sans-serif;fill:#13242e;stroke:#fff;stroke-width:4px;paint-order:stroke;text-anchor:middle}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
+@media(max-width:760px){body{overflow:auto}.app{grid-template-columns:minmax(0,1fr);height:auto}#map{height:62vh}.split{display:none}.panel{border-left:0;border-top:1px solid var(--rule)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<div id="map" aria-label="Map"></div>
+<div class="split" id="split" role="separator" aria-orientation="vertical" aria-label="Resize settings panel" tabindex="0" title="Drag to resize the panel; double-click to reset"></div>
+<aside class="panel">
+  <a class="brand" href="index.html">Mapsmith</a>
+  <h1>Map export</h1>
+  <p class="lede">Download the tiles of an area at one zoom level, edge to edge, as a georeferenced PDF, GeoTIFF, zipped JPG with world file, GeoPackage or MBTiles for Avenza Maps, OruxMaps and other offline map apps. No paper size, frame, north arrow or title. For a plotted sheet, use <a href="print.html">Map print</a>.</p>
+  <div class="big"><span id="bigZ" class="num">Zoom 15</span><span id="bigSub" class="read num"></span></div>
+
+  <h2>Find a place</h2>
+  <form id="sf" class="row">
+    <label class="f"><span>Place name or "lat, lon"</span><input id="q" autocomplete="off" placeholder="Calgary or 51.045, -114.072"></label>
+    <button class="pri">Go</button>
+  </form>
+  <div id="results" class="results"></div>
+
+  <h2>Area</h2>
+  <p class="read" style="margin-top:0">Drag the box’s border to move it, pull a corner or edge handle to resize it, or draw a new one. The map pans as usual inside the box.</p>
+  <div class="row">
+    <label class="f wide"><span>Shape</span>
+      <select id="ratio">
+        <option value="free">Free size (drag the edges)</option>
+        <optgroup label="Ratios"><option value="1:1">1:1</option><option value="4:3">4:3</option><option value="3:2">3:2</option><option value="16:9">16:9</option><option value="2:1">2:1</option></optgroup>
+        <optgroup label="Paper shapes"><option value="A">ISO A series (1:√2)</option><option value="Letter">Letter (8.5:11)</option><option value="Tabloid">Tabloid (11:17)</option></optgroup>
+      </select></label>
+  </div>
+  <div class="row" id="orientRow"><div class="seg" id="orient"><button type="button" data-v="land">Landscape</button><button type="button" data-v="port">Portrait</button></div></div>
+  <div class="row"><button id="drawBtn" type="button">Draw a new area</button><button id="fitBtn" type="button">Fill the view</button><button id="zoomBtn" type="button">Zoom to area</button></div>
+  <div class="row">
+    <label class="f"><span>North (°)</span><input id="bn" type="number" step="any"></label>
+    <label class="f"><span>South (°)</span><input id="bs" type="number" step="any"></label>
+  </div>
+  <div class="row">
+    <label class="f"><span>West (°)</span><input id="bw" type="number" step="any"></label>
+    <label class="f"><span>East (°)</span><input id="be" type="number" step="any"></label>
+  </div>
+  <p id="areaRead" class="read num"></p>
+
+  <h2>Basemap</h2>
+  <div class="row"><label class="f wide"><span>Tile source</span><select id="src"></select></label></div>
+  <div class="row" id="customRow">
+    <label class="f wide"><span>XYZ URL template ({z} {x} {y}, or {-y} for TMS)</span><input id="custom" placeholder="https://example.com/tiles/{z}/{x}/{y}.png"></label>
+    <label class="f"><span>Max zoom</span><input id="customMax" type="number" min="0" max="23" step="1"></label>
+    <label class="f"><span>Attribution</span><input id="customAttr"></label>
+  </div>
+  <div class="row" id="gkeyRow"><label class="f wide"><span>Google Maps Platform API key (Map Tiles API enabled)</span><input id="gkey" type="password" autocomplete="off" spellcheck="false"></label></div>
+  <div class="row" id="mtkeyRow"><label class="f wide"><span>MapTiler API key</span><input id="mtkey" type="password" autocomplete="off" spellcheck="false"></label></div>
+  <p id="srcNote" class="read"></p>
+
+  <h2>Zoom level</h2>
+  <div class="row"><div class="zrow">
+    <button id="zm" type="button" aria-label="Zoom level down">−</button>
+    <label class="f"><span>Tile zoom level</span><input id="z" type="number" min="0" max="23" step="1"></label>
+    <button id="zp" type="button" aria-label="Zoom level up">+</button>
+  </div></div>
+  <div class="row"><button id="zShow" type="button">Show this zoom on the map</button><button id="zUse" type="button">Use the map’s zoom</button></div>
+  <p id="detail" class="read num"></p>
+
+  <h2>Download</h2>
+  <div class="row"><div class="seg" id="fmt"><button type="button" data-v="pdf">PDF</button><button type="button" data-v="tif">GeoTIFF</button><button type="button" data-v="jpg">Zipped JPG</button><button type="button" data-v="gpkg">GeoPackage</button><button type="button" data-v="mbt">MBTiles</button></div></div>
+  <p id="fmtNote" class="read"></p>
+  <div class="row" id="mbtRow">
+    <label class="f"><span>Tile format</span><select id="tfmt"><option value="jpg">JPEG (smaller)</option><option value="png">PNG (lossless)</option></select></label>
+    <label class="f"><span>Lowest zoom included</span><select id="zDown"></select></label>
+  </div>
+  <div class="row">
+    <label class="f" id="qF"><span>Image quality (JPEG)</span><select id="jq"><option value="0.95">Highest</option><option value="0.88">High</option><option value="0.8">Medium (smaller file)</option><option value="0.7">Low (smallest)</option></select></label>
+    <label class="chk" id="creditF"><input id="credit" type="checkbox"> Credit line in the corner</label>
+  </div>
+  <div class="row"><label class="f wide"><span>File name (without extension)</span><input id="fname" autocomplete="off"></label></div>
+  <div class="row"><button id="go" class="pri" type="button">Download</button><button id="cancel" type="button" class="hidden">Cancel</button></div>
+  <progress id="prog" class="hidden" max="1" value="0"></progress>
+  <p id="status" class="read num" role="status"></p>
+  <p class="read">All five are Web Mercator (EPSG:3857), the tiles’ own projection, placed pixel for pixel. Avenza Maps imports the PDF, GeoTIFF and zipped JPG (and the GeoPackage on a Pro plan): open the file from the phone’s Files app or share it to Avenza. A PDF or zipped JPG is much smaller than a GeoTIFF, which is lossless (deflate compressed). GeoPackage and MBTiles keep whole tiles at each zoom from the one chosen down to the lowest included. Tiles belong to the providers named in the source list. Check their terms before using a download in client work.</p>
+  <footer class="by">&copy; 2026 <strong>Ali Gheysari, PhD P.Eng.</strong></footer>
+</aside>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="sources.js"></script>
+<script>
+{
+const D2R=Math.PI/180,RE=6378137,HALF=Math.PI*RE,NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const sp=n=>Math.round(n).toLocaleString('en-US').replace(/,/g,' ');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const trim=n=>String(+n.toFixed(2));
+const fmtLen=m=>m>=1000?trim(m/1000)+' km':trim(m)+' m';
+const res=m=>m<1?trim(m*100)+' cm':trim(m)+' m';
+const mb=b=>b>=1e9?trim(b/1e9)+' GB':sp(Math.max(1,b/1e6))+' MB';
+const merc={fwd:([lo,la])=>[lo*D2R*RE,RE*Math.log(Math.tan(Math.PI/4+clamp(la,-85.0511,85.0511)*D2R/2))],inv:([x,y])=>[x/RE/D2R,(2*Math.atan(Math.exp(y/RE))-Math.PI/2)/D2R]};
+const FMTNOTE={
+  pdf:'Georeferenced PDF, one image with JPEG compression. For Avenza Maps (any plan), Acrobat and QGIS.',
+  tif:'GeoTIFF, one lossless image. For Avenza Maps, QGIS and ArcGIS. Large.',
+  jpg:'One JPEG image with its world file (.jgw) and projection file (.prj), in a zip. For Avenza Maps: import the zip as it is. QGIS reads the world file but not the .prj (set the layer to EPSG:3857), so for QGIS the GeoTIFF is simpler.',
+  gpkg:'GeoPackage tile pyramid. For Avenza Maps Pro, QGIS and ArcGIS.',
+  mbt:'MBTiles tile pyramid. For OruxMaps (copy it into the oruxmaps/mapfiles folder), Locus, QGIS and most offline map apps. Not on Avenza’s list.'};
+const RATIOS={'1:1':1,'4:3':4/3,'3:2':1.5,'16:9':16/9,'2:1':2,A:Math.SQRT2,Letter:11/8.5,Tabloid:17/11};
+const HOME=[-114.0719,51.0447];   // Calgary, as in Map print
+const DLCAP=6000;                 // tiles per download unless the source sets a lower cap
+const TEST=location.hash==='#test',KEY='mapframe.dl.v1'+(TEST?'.test':'');
+const DEF={box:null,ratio:'free',orient:'land',z:15,src:'esri_img',custom:'',customMax:19,customAttr:'',gkey:'',mtkey:'',fmt:'pdf',jq:'0.88',credit:false,tfmt:'jpg',zDown:3,fname:'',panelW:390,closed:{}};
+const S=Object.assign({},DEF);
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+// API keys already typed into Map print are reused here.
+try{const o=JSON.parse(localStorage.getItem('mapframe.v1'+(TEST?'.test':''))||'{}');if(!S.gkey&&o.gkey)S.gkey=o.gkey;if(!S.mtkey&&o.mtkey)S.mtkey=o.mtkey}catch(e){}
+if(!SRC[S.src])S.src=DEF.src;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- area: S.box = [x0,y0,x1,y1] in Web Mercator metres ---------- */
+const ratio=()=>{const r=RATIOS[S.ratio];return r?(S.orient==='port'?1/r:r):null};
+function setBox(x0,y0,x1,y1){S.box=[Math.min(x0,x1),Math.min(y0,y1),Math.max(x0,x1),Math.max(y0,y1)].map(v=>clamp(v,-HALF,HALF))}
+const ctr=()=>[(S.box[0]+S.box[2])/2,(S.box[1]+S.box[3])/2];
+function applyRatio(){const r=ratio();if(!r)return;const[cx,cy]=ctr(),A=(S.box[2]-S.box[0])*(S.box[3]-S.box[1]),w=Math.sqrt(A*r),h=Math.sqrt(A/r);setBox(cx-w/2,cy-h/2,cx+w/2,cy+h/2)}
+if(!Array.isArray(S.box)||S.box.length!==4||!S.box.every(isFinite)){const c=merc.fwd(HOME),cl=Math.cos(HOME[1]*D2R);setBox(c[0]-5000/cl,c[1]-3500/cl,c[0]+5000/cl,c[1]+3500/cl)}
+
+/* ---------- source ---------- */
+const prepare=k=>prepareSrc(k,S.gkey,S.mtkey);
+function src(){
+  if(S.src==='custom')return{n:'Custom',l:[S.custom||''],max:clamp(+S.customMax||19,0,23),a:S.customAttr||'Custom tiles'};
+  const s=SRC[S.src];if(!s.key)return s;
+  const rt=RT[S.src]||{l:[]};return Object.assign({},s,{l:rt.l,a:rt.a||s.a,err:rt.err});
+}
+async function googleAttr(z){
+  const s=SRC[S.src],rt=RT[S.src];if(!s||s.key!=='google'||!rt||!rt.ses)return;
+  const a=merc.inv([S.box[0],S.box[1]]),b=merc.inv([S.box[2],S.box[3]]);
+  try{const r=await fetch(`https://tile.googleapis.com/tile/v1/viewport?session=${rt.ses}&key=${encodeURIComponent(S.gkey.trim())}&zoom=${z}&north=${b[1]}&south=${a[1]}&east=${b[0]}&west=${a[0]}`);
+    const js=await r.json();if(js.copyright)rt.a='Google · '+js.copyright}catch(e){}
+}
+
+/* ---------- download plan: the box snapped to whole pixels at zoom z ---------- */
+const mpp=z=>2*HALF/(256*2**z);
+function plan(){
+  const s=src(),z=clamp(Math.round(+S.z||0),0,s.max??19),r=mpp(z),[x0,y0,x1,y1]=S.box;
+  const px0=Math.round((x0+HALF)/r),px1=Math.max(px0+1,Math.round((x1+HALF)/r));
+  const py0=Math.round((HALF-y1)/r),py1=Math.max(py0+1,Math.round((HALF-y0)/r));
+  const W=px1-px0,H=py1-py0,tx0=Math.floor(px0/256),tx1=Math.floor((px1-1)/256),ty0=Math.floor(py0/256),ty1=Math.floor((py1-1)/256);
+  const nt=(tx1-tx0+1)*(ty1-ty0+1),lat=merc.inv(ctr())[1];
+  const levels=[];if(S.fmt==='mbt'||S.fmt==='gpkg')for(let zz=z;zz>=Math.max(0,z-(+S.zDown||0));zz--){const T=2*HALF/2**zz,n=2**zz-1,c=v=>clamp(Math.floor(v),0,n);
+    levels.push({z:zz,x0:c((x0+HALF)/T),x1:c((x1+HALF)/T-1e-9),y0:c((HALF-y1)/T),y1:c((HALF-y0)/T-1e-9)})}
+  const nm=levels.reduce((a,l)=>a+(l.x1-l.x0+1)*(l.y1-l.y0+1),0);
+  return{z,r,px0,py0,W,H,tx0,tx1,ty0,ty1,levels,nm,nt:(S.fmt==='mbt'||S.fmt==='gpkg')?nm:nt,total:((S.fmt==='mbt'||S.fmt==='gpkg')?nm:nt)*Math.max(1,s.l.length),cap:Math.min(s.cap||DLCAP,DLCAP),
+    ground:r*Math.cos(lat*D2R),lat,bounds:[px0*r-HALF,HALF-py1*r,px1*r-HALF,HALF-py0*r]};
+}
+
+/* ---------- map and overlay ---------- */
+const map=L.map('map',{maxZoom:21,zoomSnap:0.25});
+let base=[];
+async function setBase(){
+  await prepare(S.src);
+  base.forEach(l=>map.removeLayer(l));base=[];
+  const s=src();renderSrcNote();
+  base=s.l.filter(Boolean).map(u=>L.tileLayer(u,{maxNativeZoom:s.max,maxZoom:21,attribution:esc(s.a),subdomains:'abc'}).addTo(map));
+  renderPanel();
+}
+const ov=document.createElementNS(NS,'svg');ov.id='ov';map.getContainer().appendChild(ov);
+const scr=p=>{const g=merc.inv(p);return map.latLngToContainerPoint([g[1],g[0]])};
+const mpt=e=>{const ll=map.containerPointToLatLng(map.mouseEventToContainerPoint(e));return merc.fwd([ll.lng,ll.lat])};
+const hdl=(x,y,h,cur)=>`<g class="hit" data-h="${h}" style="cursor:${cur}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="16" fill="transparent"/><circle class="hc" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${h.length>1?7:5.5}"/></g>`;
+function draw(){
+  const[x0,y0,x1,y1]=S.box,a=scr([x0,y1]),b=scr([x1,y0]),sz=map.getSize(),p=plan();
+  const X=a.x.toFixed(1),Y=a.y.toFixed(1),w=(b.x-a.x).toFixed(1),h=(b.y-a.y).toFixed(1),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+  let s=`<path class="mask" fill-rule="evenodd" d="M-9999 -9999H${sz.x+9999}V${sz.y+9999}H-9999Z M${X} ${Y}h${w}v${h}h${-w}Z"/>`;
+  s+=`<rect class="body" x="${X}" y="${Y}" width="${w}" height="${h}"/><rect class="edge" x="${X}" y="${Y}" width="${w}" height="${h}"/><rect class="grip" data-h="move" x="${X}" y="${Y}" width="${w}" height="${h}"/>`;
+  if(!ratio())s+=hdl(mx,a.y,'n','ns-resize')+hdl(mx,b.y,'s','ns-resize')+hdl(a.x,my,'w','ew-resize')+hdl(b.x,my,'e','ew-resize');
+  s+=hdl(a.x,a.y,'nw','nwse-resize')+hdl(b.x,a.y,'ne','nesw-resize')+hdl(b.x,b.y,'se','nwse-resize')+hdl(a.x,b.y,'sw','nesw-resize');
+  s+=`<text class="lab" x="${mx.toFixed(1)}" y="${(a.y-12).toFixed(1)}">${sp(p.W)} × ${sp(p.H)} px at zoom ${p.z}</text>`;
+  ov.innerHTML=s;
+}
+map.on('move resize',draw);
+map.on('zoomstart',()=>{ov.style.visibility='hidden'});
+map.on('zoomend',()=>{ov.style.visibility='';draw();renderDetail()});
+
+let drag=null,raf=0;
+const later=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;renderPanel()})};
+ov.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('[data-h]');if(!el)return;
+  e.preventDefault();e.stopPropagation();
+  drag={h:el.dataset.h,P0:mpt(e),b:S.box.slice()};map.dragging.disable();document.body.classList.add('dragging');
+});
+window.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const P=mpt(e),[x0,y0,x1,y1]=drag.b,h=drag.h,r=ratio(),MINW=1;
+  if(h==='move'){let dx=P[0]-drag.P0[0],dy=P[1]-drag.P0[1];dx=clamp(dx,-HALF-x0,HALF-x1);dy=clamp(dy,-HALF-y0,HALF-y1);S.box=[x0+dx,y0+dy,x1+dx,y1+dy]}
+  else if(h.length===2){
+    const fx=h[1]==='w'?x1:x0,fy=h[0]==='n'?y0:y1,sx=h[1]==='w'?-1:1,sy=h[0]==='n'?1:-1;   // fixed corner and drag direction
+    let w=Math.max(MINW,(P[0]-fx)*sx),hh=Math.max(MINW,(P[1]-fy)*sy);
+    if(r){if(w/hh>r)hh=w/r;else w=hh*r}
+    setBox(fx,fy,fx+sx*w,fy+sy*hh);
+  }else{
+    let b=drag.b.slice();
+    if(h==='n')b[3]=Math.max(y0+MINW,P[1]);else if(h==='s')b[1]=Math.min(y1-MINW,P[1]);else if(h==='e')b[2]=Math.max(x0+MINW,P[0]);else b[0]=Math.min(x1-MINW,P[0]);
+    setBox(...b);
+  }
+  draw();later();
+});
+window.addEventListener('pointerup',()=>{if(!drag)return;drag=null;map.dragging.enable();document.body.classList.remove('dragging');refresh()});
+
+/* drawing a new area: press, drag, release */
+let drawing=false,dstart=null;
+const mapEl=$('map');
+const setDrawing=on=>{drawing=on;mapEl.classList.toggle('drawing',on);$('drawBtn').textContent=on?'Drag on the map… (Esc cancels)':'Draw a new area';on?map.dragging.disable():map.dragging.enable()};
+mapEl.addEventListener('pointerdown',e=>{if(!drawing||e.button!==0)return;e.preventDefault();e.stopPropagation();dstart=mpt(e);mapEl.setPointerCapture(e.pointerId)},true);
+mapEl.addEventListener('pointermove',e=>{
+  if(!drawing||!dstart)return;const P=mpt(e),r=ratio();let w=P[0]-dstart[0],h=P[1]-dstart[1];
+  if(r){const aw=Math.abs(w),ah=Math.abs(h);if(aw/Math.max(ah,1e-9)>r)h=Math.sign(h||1)*aw/r;else w=Math.sign(w||1)*ah*r}
+  setBox(dstart[0],dstart[1],dstart[0]+w,dstart[1]+h);draw();later();
+},true);
+mapEl.addEventListener('pointerup',e=>{if(!drawing||!dstart)return;dstart=null;setDrawing(false);refresh()},true);
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawing){dstart=null;setDrawing(false)}});
+
+function fitView(){
+  const b=map.getBounds(),p0=merc.fwd([b.getWest(),b.getSouth()]),p1=merc.fwd([b.getEast(),b.getNorth()]),cx=(p0[0]+p1[0])/2,cy=(p0[1]+p1[1])/2,r=ratio();
+  let w=(p1[0]-p0[0])*.8,h=(p1[1]-p0[1])*.8;if(r){if(w/h>r)w=h*r;else h=w/r}
+  setBox(cx-w/2,cy-h/2,cx+w/2,cy+h/2);
+}
+const boxLL=()=>{const a=merc.inv([S.box[0],S.box[1]]),b=merc.inv([S.box[2],S.box[3]]);return L.latLngBounds([a[1],a[0]],[b[1],b[0]])};
+const zoomTo=()=>map.fitBounds(boxLL(),{padding:[60,60]});
+
+/* ---------- panel ---------- */
+const groups={};Object.entries(SRC).forEach(([k,v])=>{(groups[v.g]=groups[v.g]||[]).push(`<option value="${k}">${esc(v.n)}</option>`)});
+$('src').innerHTML=Object.entries(groups).map(([g,o])=>`<optgroup label="${esc(g)}">${o.join('')}</optgroup>`).join('');
+const show=(id,on)=>$(id).classList.toggle('hidden',!on);
+const press=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+function setv(id,v){const e=$(id);if(e&&document.activeElement!==e&&e.value!==String(v))e.value=v}
+function renderSrcNote(){
+  const k=SRC[S.src]&&SRC[S.src].key,s=src();
+  show('gkeyRow',k==='google');show('mtkeyRow',k==='maptiler');show('customRow',S.src==='custom');
+  const msg=k==='google'?'Uses Google’s Map Tiles API with your key; every tile counts against your quota. Google’s terms limit saving or exporting its imagery outside Google products, so check your use is allowed.'
+    :k==='maptiler'?'Every tile counts against your MapTiler quota. Check your plan covers commercial use.'
+    :S.src.startsWith('s2_')?'EOX licenses Sentinel-2 cloudless 2018 and later for non-commercial use only.':'';
+  $('srcNote').innerHTML=(s.err?`<span class="warn">${esc(s.err)}</span><br>`:'')+esc(msg);
+}
+let busy=false,cancel=false;
+function renderDetail(){
+  const p=plan(),s=src(),px=p.W*p.H,w=[];
+  const bpp={'0.95':0.8,'0.88':0.5,'0.8':0.35,'0.7':0.25}[S.jq]||0.5;
+  const size=S.fmt==='pdf'||S.fmt==='jpg'?`${S.fmt==='pdf'?'PDF':'Zip'} up to about ${mb(px*bpp)} (imagery; street maps come out smaller)`:S.fmt==='tif'?`GeoTIFF up to ${mb(px*3)} (less once compressed)`
+    :`${S.fmt==='gpkg'?'GeoPackage':'MBTiles'} up to about ${mb(p.nm*65536*(S.tfmt==='png'?1.6:bpp))}, zoom ${p.levels.at(-1).z} to ${p.z} (imagery; street maps come out smaller)`;
+  $('bigZ').textContent='Zoom '+p.z;$('bigSub').textContent=`${res(p.ground)} per pixel`;
+  const t=`${sp(p.W)} × ${sp(p.H)} px (${trim(px/1e6)} megapixels) · ${sp(p.total)} tiles${(S.fmt==='mbt'||S.fmt==='gpkg')&&p.levels.length>1?' over '+p.levels.length+' zoom levels':''} · ${size} · ${res(p.ground)} per pixel at ${trim(Math.abs(p.lat))}°${p.lat<0?'S':'N'} · map now at zoom ${trim(map.getZoom())}`;
+  if(+S.z>(s.max??19))w.push(`This source stops at zoom ${s.max}.`);
+  if(p.total>p.cap)w.push(`That is more than ${sp(p.cap)} tiles${s.cap?', this source’s limit':''}. Lower the zoom level or make the area smaller.`);
+  if(S.fmt==='tif'&&p.W>32767)w.push('Too wide for a GeoTIFF from the browser (32 767 px). Use the PDF, a lower zoom or a narrower area.');
+  if(S.fmt==='jpg'&&(p.W>16384||p.H>16384||px>250e6))w.push('Too large for one JPEG from the browser (16 384 px a side, 250 megapixels). Use the PDF, a lower zoom or a smaller area.');
+  if(S.fmt==='pdf'&&px>600e6)w.push('Over 600 megapixels: too large to build in the browser. Lower the zoom or split the area.');
+  $('detail').innerHTML=esc(t)+w.map(x=>`<br><span class="warn">${esc(x)}</span>`).join('');
+  $('go').disabled=busy||w.some(x=>!x.startsWith('This source stops'))||!!s.err;
+}
+function renderPanel(){
+  const[x0,y0,x1,y1]=S.box,a=merc.inv([x0,y0]),b=merc.inv([x1,y1]),lat=merc.inv(ctr())[1],cl=Math.cos(lat*D2R);
+  setv('ratio',S.ratio);press('orient',S.orient);show('orientRow',!!RATIOS[S.ratio]&&S.ratio!=='1:1');
+  setv('bn',+b[1].toFixed(6));setv('bs',+a[1].toFixed(6));setv('bw',+a[0].toFixed(6));setv('be',+b[0].toFixed(6));
+  $('areaRead').textContent=`${fmtLen((x1-x0)*cl)} × ${fmtLen((y1-y0)*cl)} on the ground`;
+  setv('src',S.src);setv('custom',S.custom);setv('customMax',S.customMax);setv('customAttr',S.customAttr);setv('gkey',S.gkey);setv('mtkey',S.mtkey);renderSrcNote();
+  const s=src();$('z').max=s.max??19;setv('z',S.z);
+  press('fmt',S.fmt);const pk=(S.fmt==='mbt'||S.fmt==='gpkg');show('qF',S.fmt==='pdf'||S.fmt==='jpg'||pk&&S.tfmt==='jpg');show('mbtRow',pk);show('creditF',!pk);$('fmtNote').textContent=FMTNOTE[S.fmt];setv('tfmt',S.tfmt);
+  const zz=plan().z;$('zDown').innerHTML=Array.from({length:Math.min(zz,10)+1},(_,i)=>`<option value="${i}">${i?`Zoom ${zz-i} (${i} level${i>1?'s':''} down)`:`Zoom ${zz} only`}</option>`).join('');$('zDown').value=String(Math.min(+S.zDown||0,zz));setv('jq',S.jq);$('credit').checked=!!S.credit;setv('fname',S.fname);$('fname').placeholder=defName();
+  $('go').textContent='Download '+{pdf:'PDF',tif:'GeoTIFF',jpg:'zip',mbt:'MBTiles',gpkg:'GeoPackage'}[S.fmt];
+  renderDetail();
+}
+function refresh(){draw();renderPanel();save()}
+const defName=()=>`map-${S.src==='custom'?'custom':S.src}-z${plan().z}`;
+const fileName=()=>S.fname.trim().replace(/[\\/:*?"<>|]+/g,'-')||defName();
+
+const on=(id,ev,f)=>$(id).addEventListener(ev,f);
+on('ratio','change',()=>{S.ratio=$('ratio').value;applyRatio();refresh()});
+$('orient').addEventListener('click',e=>{const v=e.target.dataset.v;if(!v)return;S.orient=v;applyRatio();refresh()});
+on('drawBtn','click',()=>setDrawing(!drawing));
+on('fitBtn','click',()=>{fitView();refresh()});
+on('zoomBtn','click',zoomTo);
+const typed=()=>{const n=+$('bn').value,s=+$('bs').value,w=+$('bw').value,e=+$('be').value;
+  if(![n,s,w,e].every(isFinite)||n<=s||e<=w)return;
+  const a=merc.fwd([w,s]),b=merc.fwd([e,n]);setBox(a[0],a[1],b[0],b[1]);if(ratio())S.ratio='free';refresh()};
+['bn','bs','bw','be'].forEach(id=>on(id,'change',typed));
+on('src','change',async()=>{S.src=$('src').value;save();await setBase();draw()});
+['custom','customMax','customAttr'].forEach(id=>on(id,'change',async()=>{S[id]=$(id).value;save();if(S.src==='custom')await setBase();draw()}));
+['gkey','mtkey'].forEach(id=>on(id,'change',async()=>{S[id]=$(id).value.trim();delete RT[S.src];save();await setBase();draw()}));
+const setZ=z=>{S.z=clamp(Math.round(z),0,src().max??19);refresh()};
+on('z','change',()=>setZ(+$('z').value||0));
+on('zm','click',()=>setZ(S.z-1));on('zp','click',()=>setZ(S.z+1));
+on('zShow','click',()=>map.setView(boxLL().getCenter(),plan().z));
+on('zUse','click',()=>setZ(map.getZoom()));
+$('fmt').addEventListener('click',e=>{const v=e.target.dataset.v;if(!v)return;S.fmt=v;refresh()});
+on('jq','change',()=>{S.jq=$('jq').value;save();renderDetail()});
+on('tfmt','change',()=>{S.tfmt=$('tfmt').value;refresh()});
+on('zDown','change',()=>{S.zDown=+$('zDown').value;refresh()});
+on('credit','change',()=>{S.credit=$('credit').checked;save()});
+on('fname','change',()=>{S.fname=$('fname').value;save()});
+
+on('sf','submit',async e=>{
+  e.preventDefault();const q=$('q').value.trim(),box=$('results');box.innerHTML='';if(!q)return;
+  const m=q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if(m){goTo(+m[1],+m[2]);return}
+  box.textContent='Searching…';
+  try{
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&q='+encodeURIComponent(q));
+    const js=await r.json();box.innerHTML='';
+    if(!js.length){box.textContent='No match. Try a nearby town, or type "lat, lon".';return}
+    js.forEach(it=>{const b=document.createElement('button');b.type='button';b.textContent=it.display_name;b.onclick=()=>{box.innerHTML='';goTo(+it.lat,+it.lon)};box.appendChild(b)});
+  }catch(err){box.textContent='Search is unavailable (offline?). Type "lat, lon" instead.'}
+});
+function goTo(lat,lon){
+  if(!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>85)return;
+  const[cx,cy]=ctr(),c=merc.fwd([lon,lat]),k=Math.cos(merc.inv([cx,cy])[1]*D2R)/Math.cos(lat*D2R),w=(S.box[2]-S.box[0])/2*k,h=(S.box[3]-S.box[1])/2*k;
+  setBox(c[0]-w,c[1]-h,c[0]+w,c[1]+h);refresh();zoomTo();   // keeps the ground size of the area
+}
+
+/* ---------- tiles ---------- */
+const tick=()=>new Promise(r=>setTimeout(r,0));
+const status=t=>{$('status').textContent=t};
+function loadImg(url){return new Promise(res=>{const i=new Image(),t=setTimeout(()=>{i.src='';res(null)},25000);i.crossOrigin='anonymous';i.onload=()=>{clearTimeout(t);res(i)};i.onerror=()=>{clearTimeout(t);res(null)};i.src=url})}
+const tileUrl=(tpl,z,x,y)=>tpl.replace('{z}',z).replace('{x}',x).replace('{-y}',2**z-1-y).replace('{y}',y).replace('{s}','a').replace('{r}','');
+async function pool(items,n,fn){let i=0;const run=async()=>{while(i<items.length&&!cancel){const k=i++;await fn(items[k])}};await Promise.all(Array.from({length:n},run))}
+let parents=new Map();
+const loadParent=u=>{if(!parents.has(u))parents.set(u,loadImg(u));return parents.get(u)};
+/* A tile that fails (beyond the source's real coverage) is filled from its parent, up to 4 levels up. */
+async function fetchTile(tpl,z,x,y){for(let d=0;d<=4&&z-d>=0;d++){const img=await(d?loadParent:loadImg)(tileUrl(tpl,z-d,x>>d,y>>d));if(img)return{img,d}}return null}
+function drawTile(ctx,r,x,y,ox,oy){
+  const{img,d}=r,n=img.naturalWidth||256,f=2**d,sn=n/f,sx=(x&(f-1))*sn,sy=(y&(f-1))*sn;
+  ctx.imageSmoothingEnabled=sn!==256;ctx.drawImage(img,sx,sy,sn,sn,x*256-ox,y*256-oy,256,256);
+}
+/* Fetch and draw every tile (all layers, in order) touching the window [ox,ox+w) × [oy,oy+h) of the zoom-z pixel grid. */
+let done=0,fail=0,up=0;
+async function fill(ctx,p,s,ox,oy,w,h,keep){
+  const xs=[Math.floor(ox/256),Math.floor((ox+w-1)/256)],ys=[Math.floor(oy/256),Math.floor((oy+h-1)/256)],todo=[];
+  for(let y=ys[0];y<=ys[1];y++)for(let x=xs[0];x<=xs[1];x++)todo.push([x,y]);
+  await pool(todo,8,async([x,y])=>{
+    const k=x+','+y;let rs=keep&&keep.get(k);
+    if(!rs){rs=await Promise.all(s.l.map(tpl=>fetchTile(tpl,p.z,x,y)));if(keep)keep.set(k,rs);
+      rs.forEach(r=>{done++;if(!r)fail++;else if(r.d)up++});$('prog').value=done/p.total;status(`Fetching tiles: ${sp(done)} of ${sp(p.total)} at zoom ${p.z}`)}
+    rs.forEach(r=>{if(r)drawTile(ctx,r,x,y,ox,oy)});
+  });
+  if(cancel)throw new Error('cancelled');
+}
+function credit(ctx,s,W,H,dx,dy){   // drawn in whole-image pixel coordinates, shifted by the piece's offset
+  ctx.save();ctx.translate(-dx,-dy);ctx.font='12px Overpass, system-ui, sans-serif';ctx.textBaseline='middle';
+  const t=s.a,w=ctx.measureText(t).width+12,h=18,x=W-w-4,y=H-h-4;
+  ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(x,y,w,h);ctx.fillStyle='#13242e';ctx.fillText(t,x+6,y+h/2+1);ctx.restore();
+}
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(!x)throw new Error('the browser could not make a canvas this large');x.fillStyle='#fff';x.fillRect(0,0,w,h);return[c,x]};
+function wktMerc(){
+  const g='GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
+  return`PROJCS["WGS_1984_Web_Mercator_Auxiliary_Sphere",${g},PROJECTION["Mercator_Auxiliary_Sphere"],PARAMETER["False_Easting",0.0],PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",0.0],PARAMETER["Standard_Parallel_1",0.0],PARAMETER["Auxiliary_Sphere_Type",0.0],UNIT["Meter",1.0]]`;
+}
+
+/* ---------- PDF: the image in pieces of up to 32 × 32 tiles, with ISO 32000 geospatial page data ---------- */
+async function makePDF(p,s){
+  const f=Math.min(72/150,14400/Math.max(p.W,p.H)),PW=p.W*f,PH=p.H*f,CT=32,q=+S.jq||0.88;   // 150 px per inch; page side ≤ 200 in
+  const doc=new window.jspdf.jsPDF({orientation:PW>=PH?'landscape':'portrait',unit:'pt',format:[PW,PH],compress:true});
+  doc.setProperties({title:fileName(),subject:`${s.n||'Custom tiles'}, zoom ${p.z}. ${s.a}`,creator:'Mapsmith Map export'});
+  for(let ty=p.ty0;ty<=p.ty1;ty+=CT)for(let tx=p.tx0;tx<=p.tx1;tx+=CT){
+    const ax=Math.max(p.px0,tx*256),ay=Math.max(p.py0,ty*256),bx=Math.min(p.px0+p.W,(tx+CT)*256),by=Math.min(p.py0+p.H,(ty+CT)*256);
+    const[cv,ctx]=canvas(bx-ax,by-ay);
+    await fill(ctx,p,s,ax,ay,bx-ax,by-ay);
+    if(S.credit)credit(ctx,s,p.W,p.H,ax-p.px0,ay-p.py0);
+    status('Encoding image…');await tick();
+    const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',q));if(!blob)throw new Error('JPEG encoding failed');
+    const lastX=bx===p.px0+p.W,lastY=by===p.py0+p.H,e=0.6*f;   // a hair of overlap hides seams between pieces
+    doc.addImage(new Uint8Array(await blob.arrayBuffer()),'JPEG',(ax-p.px0)*f,(ay-p.py0)*f,(bx-ax)*f+(lastX?0:e),(by-ay)*f+(lastY?0:e),undefined,'NONE');
+    cv.width=cv.height=0;
+  }
+  const[X0,Y0,X1,Y1]=p.bounds,tl=merc.inv([X0,Y1]),bl=merc.inv([X0,Y0]),br=merc.inv([X1,Y0]),tr=merc.inv([X1,Y1]);
+  const g=[tl,bl,br,tr].map(c=>c[1].toFixed(9)+' '+c[0].toFixed(9)).join(' ');   // latitude first, in the order of LPTS
+  const vp=`/VP [<< /Type /Viewport /Name (Map) /BBox [0 0 ${PW.toFixed(3)} ${PH.toFixed(3)}] /Measure << /Type /Measure /Subtype /GEO /Bounds [0 1 0 0 1 0 1 1] /GPTS [${g}] /LPTS [0 1 0 0 1 0 1 1] /GCS << /Type /PROJCS /EPSG 3857 /WKT (${wktMerc()}) >> /PDU [/M /SQM /DEG] >> >>]`;
+  doc.internal.events.subscribe('putPage',()=>doc.internal.write(vp));
+  status('Writing PDF…');await tick();
+  return doc.output('blob');
+}
+
+/* ---------- GeoTIFF: 256-row strips, deflate compressed when the browser can ---------- */
+async function deflate(u8){const st=new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'));return new Uint8Array(await new Response(st).arrayBuffer())}
+async function makeTIFF(p,s){
+  const RPS=256,ns=Math.ceil(p.H/RPS),z=typeof CompressionStream==='function',strips=[],keep=new Map();
+  for(let i=0;i<ns;i++){
+    const oy=p.py0+i*RPS,h=Math.min(RPS,p.py0+p.H-oy),[cv,ctx]=canvas(p.W,h);
+    const firstRow=Math.floor(oy/256);for(const k of keep.keys())if(+k.split(',')[1]<firstRow)keep.delete(k);
+    await fill(ctx,p,s,p.px0,oy,p.W,h,keep);
+    if(S.credit)credit(ctx,s,p.W,p.H,0,i*RPS);
+    const d=ctx.getImageData(0,0,p.W,h).data,rgb=new Uint8Array(p.W*h*3);
+    for(let j=0,k=0;j<d.length;j+=4){rgb[k++]=d[j];rgb[k++]=d[j+1];rgb[k++]=d[j+2]}
+    strips.push(z?await deflate(rgb):rgb);cv.width=cv.height=0;
+  }
+  status('Writing GeoTIFF…');await tick();
+  const offs=new Array(ns).fill(0),cnt=strips.map(x=>x.length),T=[];
+  const add=(tag,type,v)=>T.push({tag,type,v:Array.isArray(v)?v:[v]});
+  add(256,4,p.W);add(257,4,p.H);add(258,3,[8,8,8]);add(259,3,z?8:1);add(262,3,2);add(273,4,offs);add(277,3,3);add(278,4,RPS);add(279,4,cnt);add(284,3,1);
+  add(33550,12,[p.r,p.r,0]);add(33922,12,[0,0,0,p.bounds[0],p.bounds[3],0]);
+  add(34735,3,[1,1,0,4,1024,0,1,1,1025,0,1,1,3072,0,1,3857,3076,0,1,9001]);   // projected, pixel is area, EPSG:3857, metres
+  T.sort((a,b)=>a.tag-b.tag);
+  const SZ={3:2,4:4,12:8};let q=8+2+T.length*12+4;
+  for(const t of T){const by=t.v.length*SZ[t.type];if(by>4){t.o=q;q+=by;q+=q&1}}
+  let o=q;for(let i=0;i<ns;i++){offs[i]=o;o+=cnt[i]}
+  if(o>=2**32)throw new Error('the GeoTIFF would pass 4 GB. Lower the zoom or make the area smaller');
+  const buf=new ArrayBuffer(q),dv=new DataView(buf);
+  dv.setUint8(0,0x49);dv.setUint8(1,0x49);dv.setUint16(2,42,true);dv.setUint32(4,8,true);dv.setUint16(8,T.length,true);
+  const put=(at,type,v)=>v.forEach((x,i)=>{const a=at+i*SZ[type];if(type===3)dv.setUint16(a,x,true);else if(type===4)dv.setUint32(a,x,true);else dv.setFloat64(a,x,true)});
+  T.forEach((t,i)=>{const e=10+i*12;dv.setUint16(e,t.tag,true);dv.setUint16(e+2,t.type,true);dv.setUint32(e+4,t.v.length,true);if(t.o!==undefined){dv.setUint32(e+8,t.o,true);put(t.o,t.type,t.v)}else put(e+8,t.type,t.v)});
+  dv.setUint32(10+T.length*12,0,true);
+  return new Blob([buf,...strips],{type:'image/tiff'});
+}
+
+/* ---------- zipped JPEG: the image, its world file (.jgw) and an ESRI-style .prj, stored without recompression ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=~0;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(~c)>>>0}
+function zip(files){
+  const enc=new TextEncoder(),d=new Date(),tm=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),dt=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+  const loc=[],cen=[];let off=0;
+  for(const f of files){
+    const nm=enc.encode(f.name),data=typeof f.data==='string'?enc.encode(f.data):f.data,crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46));
+    h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(10,tm,true);h.setUint16(12,dt,true);
+    h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,nm.length,true);
+    c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(12,tm,true);c.setUint16(14,dt,true);
+    c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,nm.length,true);c.setUint32(42,off,true);
+    loc.push(h.buffer,nm,data);cen.push(c.buffer,nm);off+=30+nm.length+data.length;
+  }
+  const csz=cen.reduce((a,b)=>a+b.byteLength,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,csz,true);e.setUint32(16,off,true);
+  return new Blob([...loc,...cen,e.buffer],{type:'application/zip'});
+}
+async function makeJPG(p,s){
+  const[cv,ctx]=canvas(p.W,p.H);
+  await fill(ctx,p,s,p.px0,p.py0,p.W,p.H);
+  if(S.credit)credit(ctx,s,p.W,p.H,0,0);
+  status('Encoding image…');await tick();
+  const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',+S.jq||0.88));cv.width=cv.height=0;
+  if(!b)throw new Error('JPEG encoding failed (the image may be too large for this browser)');
+  const n=fileName(),r=p.r,jgw=[r,0,0,-r,p.bounds[0]+r/2,p.bounds[3]-r/2].map(v=>v.toFixed(10)).join('\r\n')+'\r\n';   // world file: centre of the top-left pixel
+  status('Writing zip…');await tick();
+  return zip([{name:n+'.jpg',data:new Uint8Array(await b.arrayBuffer())},{name:n+'.jgw',data:jgw},{name:n+'.prj',data:wktMerc()}]);
+}
+
+/* ---------- tile packages in SQLite (sql.js): whole tiles, every level from z down to the lowest included ----------
+   MBTiles 1.3: rows counted from the south (TMS). GeoPackage 1.3: rows from the north, Web Mercator tile matrix set
+   over the whole world, so tile numbers are the usual XYZ ones (as GDAL writes GoogleMapsCompatible). */
+const SQLJS='https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/';
+let sqlP=null;
+const loadSQL=()=>sqlP||(sqlP=new Promise((ok,no)=>{const e=document.createElement('script');e.src=SQLJS+'sql-wasm.js';e.onload=()=>initSqlJs({locateFile:f=>SQLJS+f}).then(ok,no);e.onerror=()=>{sqlP=null;no(new Error('the SQLite library did not load (offline?)'))};document.head.appendChild(e)}));
+const sqlName=t=>(t.replace(/[^A-Za-z0-9_]+/g,'_').replace(/^([^A-Za-z])/,'t_$1')||'tiles').slice(0,60);
+function gpkgSchema(db,p,s,png){
+  const tn=sqlName(fileName()),[X0,Y0,X1,Y1]=S.box,merc3857='PROJCS["WGS 84 / Pseudo-Mercator",GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4326"]],PROJECTION["Mercator_1SP"],PARAMETER["central_meridian",0],PARAMETER["scale_factor",1],PARAMETER["false_easting",0],PARAMETER["false_northing",0],UNIT["metre",1,AUTHORITY["EPSG","9001"]],AXIS["X",EAST],AXIS["Y",NORTH],EXTENSION["PROJ4","+proj=merc +a=6378137 +b=6378137 +lat_ts=0 +lon_0=0 +x_0=0 +y_0=0 +k=1 +units=m +nadgrids=@null +wktext +no_defs"],AUTHORITY["EPSG","3857"]]';
+  db.run(`PRAGMA application_id=1196444487; PRAGMA user_version=10300;
+CREATE TABLE gpkg_spatial_ref_sys (srs_name TEXT NOT NULL, srs_id INTEGER PRIMARY KEY, organization TEXT NOT NULL, organization_coordsys_id INTEGER NOT NULL, definition TEXT NOT NULL, description TEXT);
+CREATE TABLE gpkg_contents (table_name TEXT NOT NULL PRIMARY KEY, data_type TEXT NOT NULL, identifier TEXT UNIQUE, description TEXT DEFAULT '', last_change DATETIME NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), min_x DOUBLE, min_y DOUBLE, max_x DOUBLE, max_y DOUBLE, srs_id INTEGER, CONSTRAINT fk_gc_r_srs_id FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys(srs_id));
+CREATE TABLE gpkg_geometry_columns (table_name TEXT NOT NULL, column_name TEXT NOT NULL, geometry_type_name TEXT NOT NULL, srs_id INTEGER NOT NULL, z TINYINT NOT NULL, m TINYINT NOT NULL, CONSTRAINT pk_geom_cols PRIMARY KEY (table_name, column_name));
+CREATE TABLE gpkg_tile_matrix_set (table_name TEXT NOT NULL PRIMARY KEY, srs_id INTEGER NOT NULL, min_x DOUBLE NOT NULL, min_y DOUBLE NOT NULL, max_x DOUBLE NOT NULL, max_y DOUBLE NOT NULL, CONSTRAINT fk_gtms_table_name FOREIGN KEY (table_name) REFERENCES gpkg_contents(table_name), CONSTRAINT fk_gtms_srs FOREIGN KEY (srs_id) REFERENCES gpkg_spatial_ref_sys (srs_id));
+CREATE TABLE gpkg_tile_matrix (table_name TEXT NOT NULL, zoom_level INTEGER NOT NULL, matrix_width INTEGER NOT NULL, matrix_height INTEGER NOT NULL, tile_width INTEGER NOT NULL, tile_height INTEGER NOT NULL, pixel_x_size DOUBLE NOT NULL, pixel_y_size DOUBLE NOT NULL, CONSTRAINT pk_ttm PRIMARY KEY (table_name, zoom_level), CONSTRAINT fk_tmm_table_name FOREIGN KEY (table_name) REFERENCES gpkg_contents(table_name));
+CREATE TABLE "${tn}" (id INTEGER PRIMARY KEY AUTOINCREMENT, zoom_level INTEGER NOT NULL, tile_column INTEGER NOT NULL, tile_row INTEGER NOT NULL, tile_data BLOB NOT NULL, UNIQUE (zoom_level, tile_column, tile_row));`);
+  const ins=(sql,rows)=>{const st=db.prepare(sql);rows.forEach(v=>st.run(v));st.free()};
+  ins('INSERT INTO gpkg_spatial_ref_sys VALUES (?,?,?,?,?,?)',[
+    ['Undefined cartesian SRS',-1,'NONE',-1,'undefined','undefined cartesian coordinate reference system'],
+    ['Undefined geographic SRS',0,'NONE',0,'undefined','undefined geographic coordinate reference system'],
+    ['WGS 84 geodetic',4326,'EPSG',4326,'GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AXIS["Latitude",NORTH],AXIS["Longitude",EAST],AUTHORITY["EPSG","4326"]]','longitude/latitude coordinates in decimal degrees on the WGS 84 spheroid'],
+    ['WGS 84 / Pseudo-Mercator',3857,'EPSG',3857,merc3857,'Web Mercator']]);
+  ins('INSERT INTO gpkg_contents (table_name,data_type,identifier,description,min_x,min_y,max_x,max_y,srs_id) VALUES (?,?,?,?,?,?,?,?,?)',[[tn,'tiles',fileName(),`${s.n||'Custom tiles'}, zoom ${p.levels.at(-1).z} to ${p.z}. ${s.a}`,X0,Y0,X1,Y1,3857]]);
+  ins('INSERT INTO gpkg_tile_matrix_set VALUES (?,?,?,?,?,?)',[[tn,3857,-HALF,-HALF,HALF,HALF]]);
+  ins('INSERT INTO gpkg_tile_matrix VALUES (?,?,?,?,?,?,?,?)',p.levels.map(L=>[tn,L.z,2**L.z,2**L.z,256,256,mpp(L.z),mpp(L.z)]));
+  return db.prepare(`INSERT INTO "${tn}" (zoom_level,tile_column,tile_row,tile_data) VALUES (?,?,?,?)`);
+}
+function mbtSchema(db,p,s,png){
+  const b0=merc.inv([S.box[0],S.box[1]]),b1=merc.inv([S.box[2],S.box[3]]),c=merc.inv(ctr());
+  db.run('CREATE TABLE metadata (name TEXT, value TEXT); CREATE TABLE tiles (zoom_level INTEGER, tile_column INTEGER, tile_row INTEGER, tile_data BLOB); CREATE UNIQUE INDEX tile_index ON tiles (zoom_level, tile_column, tile_row);');
+  const meta={name:fileName(),format:png?'png':'jpg',bounds:[b0[0],b0[1],b1[0],b1[1]].map(v=>v.toFixed(6)).join(','),center:`${c[0].toFixed(6)},${c[1].toFixed(6)},${p.z}`,
+    minzoom:String(p.levels.at(-1).z),maxzoom:String(p.z),type:'baselayer',version:'1.0',description:`${s.n||'Custom tiles'}, zoom ${p.levels.at(-1).z} to ${p.z}`,attribution:s.a};
+  const mi=db.prepare('INSERT INTO metadata VALUES (?,?)');Object.entries(meta).forEach(([k,v])=>mi.run([k,v]));mi.free();
+  return db.prepare('INSERT INTO tiles VALUES (?,?,?,?)');
+}
+async function makePack(p,s){
+  status('Loading the SQLite library…');const SQL=await loadSQL(),db=new SQL.Database(),gp=S.fmt==='gpkg';
+  const png=S.tfmt==='png',q=+S.jq||0.88,ti=(gp?gpkgSchema:mbtSchema)(db,p,s,png);
+  try{
+    db.run('BEGIN');
+    for(const L of p.levels){
+      const todo=[];for(let y=L.y0;y<=L.y1;y++)for(let x=L.x0;x<=L.x1;x++)todo.push([x,y]);
+      await pool(todo,8,async([x,y])=>{
+        const rs=await Promise.all(s.l.map(tpl=>fetchTile(tpl,L.z,x,y)));
+        rs.forEach(r=>{done++;if(!r)fail++;else if(r.d)up++});$('prog').value=done/p.total;status(`Fetching tiles: ${sp(done)} of ${sp(p.total)}, zoom ${L.z}`);
+        if(!rs.some(Boolean))return;   // nothing at all for this tile: leave it out
+        const[cv,ctx]=canvas(256,256);if(png)ctx.clearRect(0,0,256,256);
+        rs.forEach(r=>{if(r)drawTile(ctx,r,x,y,x*256,y*256)});
+        const b=await new Promise(ok=>cv.toBlob(ok,png?'image/png':'image/jpeg',q));if(!b)throw new Error('tile encoding failed');
+        ti.run([L.z,x,gp?y:2**L.z-1-y,new Uint8Array(await b.arrayBuffer())]);
+      });
+      if(cancel)throw new Error('cancelled');
+    }
+    db.run('COMMIT');ti.free();
+    status(`Writing ${gp?'GeoPackage':'MBTiles'}…`);await tick();
+    return new Blob([db.export()],{type:gp?'application/geopackage+sqlite3':'application/x-sqlite3'});
+  }finally{db.close()}
+}
+
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+async function doDownload(){
+  if(busy)return;busy=true;cancel=false;$('go').disabled=true;show('cancel',true);show('prog',true);$('prog').value=0;
+  try{
+    if(S.fmt==='pdf'&&!window.jspdf)throw new Error('the PDF library did not load (offline?)');
+    await prepare(S.src);const s=src();if(s.err)throw new Error(s.err);if(!s.l.length||!s.l[0])throw new Error('this source has no tile URL');
+    const p=plan();await googleAttr(p.z);
+    done=fail=up=0;parents=new Map();
+    const blob=await({pdf:makePDF,tif:makeTIFF,jpg:makeJPG,mbt:makePack,gpkg:makePack}[S.fmt])(p,src()),ext={pdf:'pdf',tif:'tif',jpg:'zip',mbt:'mbtiles',gpkg:'gpkg'}[S.fmt];
+    parents=new Map();
+    if(fail===p.total)throw new Error('no tiles loaded. The source may not allow downloads (no CORS), the key or URL may be wrong, or you are offline');
+    dl(blob,fileName()+'.'+ext);
+    status(`Saved ${fileName()}.${ext} · ${(S.fmt==='mbt'||S.fmt==='gpkg')?`${sp(p.nm)} tiles, zoom ${p.levels.at(-1).z} to ${p.z}`:`${sp(p.W)} × ${sp(p.H)} px · zoom ${p.z}`} · ${mb(blob.size)}${up?` · ${sp(up)} tiles filled from coarser zooms`:''}${fail?` · ${sp(fail)} tiles failed and are left white`:''}`);
+  }catch(e){status(e.message==='cancelled'?'Download cancelled.':'Download failed: '+e.message)}
+  finally{busy=false;show('cancel',false);show('prog',false);renderDetail()}
+}
+on('go','click',doDownload);
+on('cancel','click',()=>{cancel=true});
+
+/* ---------- collapsible sections and resizable panel, as in Map print ---------- */
+if(!S.closed||typeof S.closed!=='object')S.closed={};
+document.querySelectorAll('.panel h2').forEach(h=>{
+  const key=h.textContent.trim(),body=document.createElement('div');body.className='secbody';
+  let n=h.nextSibling;while(n&&!(n.nodeType===1&&(n.tagName==='H2'||n.tagName==='FOOTER'))){const nx=n.nextSibling;body.appendChild(n);n=nx}
+  h.after(body);
+  const b=document.createElement('button');b.type='button';b.className='tog';b.textContent=key;h.textContent='';h.appendChild(b);
+  const apply=()=>{const c=!!S.closed[key];b.setAttribute('aria-expanded',String(!c));body.hidden=c};
+  b.addEventListener('click',()=>{S.closed[key]=!S.closed[key];apply();save()});apply();
+});
+const app=document.querySelector('.app'),split=$('split');
+const setPW=w=>{S.panelW=Math.round(clamp(w,300,Math.max(300,Math.min(900,innerWidth*0.7))));app.style.setProperty('--pw',S.panelW+'px');map.invalidateSize({pan:false})};
+let sizing=null;
+split.addEventListener('pointerdown',e=>{e.preventDefault();sizing={x:e.clientX,w:S.panelW||390};split.setPointerCapture(e.pointerId);document.body.classList.add('sizing')});
+split.addEventListener('pointermove',e=>{if(!sizing)return;setPW(sizing.w+(sizing.x-e.clientX));draw()});
+const endSize=()=>{if(!sizing)return;sizing=null;document.body.classList.remove('sizing');save();draw()};
+split.addEventListener('pointerup',endSize);split.addEventListener('pointercancel',endSize);
+split.addEventListener('dblclick',()=>{setPW(390);save();draw()});
+split.addEventListener('keydown',e=>{const d=e.key==='ArrowLeft'?20:e.key==='ArrowRight'?-20:0;if(!d)return;e.preventDefault();setPW((S.panelW||390)+(e.shiftKey?d*4:d));save();draw()});
+window.addEventListener('resize',()=>{if(S.panelW)setPW(S.panelW)});
+const fc=(()=>{try{return JSON.parse(localStorage.getItem('mapframe.v1')||'{}').frameCol}catch(e){}})();
+if(/^#[0-9a-f]{6}$/i.test(fc||''))document.documentElement.style.setProperty('--frame',fc);   // same frame colour as Map print
+
+/* ---------- start ---------- */
+setPW(S.panelW||390);
+map.fitBounds(boxLL(),{padding:[60,60],animate:false});
+setBase().then(refresh);
+refresh();
+window.__dl={S,plan,makePDF,makeTIFF,src};
+}
+</script>
+</body>
+</html>
