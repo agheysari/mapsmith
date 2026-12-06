@@ -84,7 +84,7 @@ python -m http.server 7996 --bind 127.0.0.1
 - A Map print GeoTIFF is uncompressed RGB with the coordinate grid only (no north arrow, scale bar, title, legend or attribution). A rotated sheet is georeferenced with ModelTransformation; otherwise with a tie point and pixel scale.
 - Map print exports are limited by the browser canvas to 16 384 px a side and 250 million pixels. A1 at 300 dpi fits; for A0, use 200 dpi.
 - Map print uses at most 2 500 tiles per export (300 for OpenStreetMap, 400 for OpenTopoMap). Above that, the tile zoom is lowered and the panel says so.
-- Check each provider's terms before using an export in client work.
+- Map data and imagery are © their providers, as credited on the map and in each file, and each provider's terms of use apply to exports. Please review them before any commercial use.
 
 ## Licence
 
