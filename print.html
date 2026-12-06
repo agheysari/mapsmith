@@ -258,9 +258,9 @@ const RATIOS={'16:9':[16,9],'4:3':[4,3],'3:2':[3,2],'1:1':[1,1],'2:1':[2,1]};
 const merc={fwd:([lo,la])=>[lo*D2R*RE,RE*Math.log(Math.tan(Math.PI/4+clamp(la,-85.0511,85.0511)*D2R/2))],inv:([x,y])=>[x/RE/D2R,(2*Math.atan(Math.exp(y/RE))-Math.PI/2)/D2R]};
 
 const KEY='mapframe.v1'+(location.hash==='#test'?'.test':'');
-const DEF={preset:'A3',orient:'land',margin:10,rw:254,fw:300,fh:200,dpi:300,crs:'utm',zone:11,south:false,zoneAuto:true,cx:null,cy:0,w:0,rot:0,lock:false,scaleN:150000,src:'esri_img',custom:'',customMax:19,customAttr:'',zMode:'auto',zOff:0,zFix:15,fmt:'pdf',north:true,bar:true,attr:true,neat:true,wld:true,geopdf:true,title:'',fs:1,fname:'',grid:'off',gridSys:'crs',gridInt:'',gkey:'',mtkey:'',
+const DEF={preset:'A3',orient:'port',margin:10,rw:254,fw:300,fh:200,dpi:300,crs:'utm',zone:11,south:false,zoneAuto:true,cx:null,cy:0,w:0,rot:0,lock:false,scaleN:125000,src:'esri_img',custom:'',customMax:19,customAttr:'',zMode:'auto',zOff:0,zFix:15,fmt:'pdf',north:true,bar:true,attr:true,neat:true,wld:true,geopdf:true,title:'',fs:1,fname:'',grid:'off',gridSys:'crs',gridInt:'',gkey:'',mtkey:'',
   barStyle:'alt',barUnits:'m',barPos:'bl',barRatio:true,leg:false,legTitle:'Legend',legPos:'tr',legItems:[],legCrs:true,legScale:true,legSrc:true,legDate:false,legNotes:'',panelW:460,frameCol:'#ff7a00'};
-const HOME=[-114.09,51.025];   // middle of Calgary; an A3 sheet at 1:150 000 here covers the whole city
+const HOME=[-114.09,51.025];   // middle of Calgary; an A3 portrait sheet at 1:125 000 here covers the whole city
 const S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 if(S.panelW===390)S.panelW=460;   // 390 was the old default width; a width the user dragged to is kept
