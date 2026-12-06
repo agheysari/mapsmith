@@ -96,4 +96,4 @@ If Mapsmith is useful to you, you can buy me a coffee:
 
 <a href="https://buymeacoffee.com/agheysari"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy me a coffee" height="45"></a>
 
-© 2026 Ali Gheysari, PhD P.Eng.
+© 2026 Ali Gheysari, PhD P.Eng. · Made with ❤️ in Canada 🇨🇦
