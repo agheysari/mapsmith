@@ -2,6 +2,8 @@
    Plain globals: load this before either page's own script. */
 const E='https://server.arcgisonline.com/ArcGIS/rest/services/',EA='Tiles © Esri and its data providers',EI='Imagery © Esri, Maxar, Earthstar Geographics, GIS User Community',OA='© OpenStreetMap contributors',US='https://basemap.nationalmap.gov/arcgis/rest/services/';
 const MT='https://api.maptiler.com/maps/',MA='© MapTiler © OpenStreetMap contributors',KG='With your API key';
+const OSMNO='OpenStreetMap’s tile policy allows these tiles for viewing only, not for saving. To export, pick another source, e.g. OpenTopoMap or Esri World Street Map.';
+const FRNO='OSM France allows its maps for paper prints and screenshots, but its terms don’t cover offline downloads. Use Map print, or pick another source, e.g. OpenTopoMap.';
 const IMG=E+'World_Imagery/MapServer/tile/{z}/{y}/{x}',PLC=E+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
 const SRC={
   esri_img:{g:'Imagery',n:'Esri World Imagery',l:[IMG],max:19,a:EI},
@@ -22,14 +24,11 @@ const SRC={
   esri_phys:{g:'Relief',n:'Esri World Physical (small scales)',l:[E+'World_Physical_Map/MapServer/tile/{z}/{y}/{x}'],max:8,a:'© Esri, US National Park Service'},
   esri_ocean:{g:'Relief',n:'Esri Ocean (bathymetry)',l:[E+'Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',E+'Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}'],max:16,a:'© Esri, GEBCO, NOAA, National Geographic and data providers'},
   usgs_shade:{g:'Relief',n:'USGS Shaded Relief (United States)',l:[US+'USGSShadedReliefOnly/MapServer/tile/{z}/{y}/{x}'],max:16,a:'USGS The National Map'},
-  osm:{g:'Street and plain',n:'OpenStreetMap',l:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],max:19,a:OA,cap:300},
-  osm_hot:{g:'Street and plain',n:'OpenStreetMap Humanitarian',l:['https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png'],max:19,a:OA+', Humanitarian OSM Team',cap:300},
-  osm_fr:{g:'Street and plain',n:'OpenStreetMap France style',l:['https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png'],max:19,a:OA+', OSM France',cap:300},
+  osm:{g:'Street and plain',n:'OpenStreetMap',l:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],max:19,a:OA,noprint:OSMNO,nodl:OSMNO},
+  osm_hot:{g:'Street and plain',n:'OpenStreetMap Humanitarian',l:['https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png'],max:19,a:OA+', Humanitarian OSM Team',cap:300,nodl:FRNO},
+  osm_fr:{g:'Street and plain',n:'OpenStreetMap France style',l:['https://a.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png'],max:19,a:OA+', OSM France',cap:300,nodl:FRNO},
   esri_street:{g:'Street and plain',n:'Esri World Street Map',l:[E+'World_Street_Map/MapServer/tile/{z}/{y}/{x}'],max:19,a:EA},
   esri_grey:{g:'Street and plain',n:'Esri Light Grey Canvas',l:[E+'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',E+'Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],max:16,a:EA},
-  carto_light:{g:'Street and plain',n:'CARTO Positron (light)',l:['https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png'],max:20,a:OA+' © CARTO'},
-  carto_voy:{g:'Street and plain',n:'CARTO Voyager',l:['https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png'],max:20,a:OA+' © CARTO'},
-  carto_dark:{g:'Street and plain',n:'CARTO Dark Matter',l:['https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'],max:20,a:OA+' © CARTO'},
   g_sat:{g:KG,n:'Google Satellite',key:'google',gc:{mapType:'satellite'},max:20,a:'Imagery © Google'},
   g_hyb:{g:KG,n:'Google Hybrid',key:'google',gc:{mapType:'satellite',layerTypes:['layerRoadmap']},max:20,a:'Imagery and map data © Google'},
   g_map:{g:KG,n:'Google Map',key:'google',gc:{mapType:'roadmap'},max:21,a:'Map data © Google'},

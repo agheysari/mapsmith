@@ -534,8 +534,9 @@ function renderDetail(){
   else if(p.soft)w.push('The tiles are coarser than the output pixels, so the image will look soft. Lower the dpi or pick a source with finer tiles.');
   if(p.reduced)w.push('Tile count capped for this source, so detail was lowered.');
   if(big)w.push('Too many pixels for a browser canvas. Lower the dpi or use a smaller sheet.');
+  if(s.noprint)w.push(s.noprint);
   $('detail').innerHTML=esc(t)+w.map(x=>`<br><span class="warn">${esc(x)}</span>`).join('');
-  $('go').disabled=busy||big;
+  $('go').disabled=busy||big||!!s.noprint;$('pvBtn').disabled=busy||!!s.noprint;
 }
 function renderPanel(full=true){
   const sh=sheet(),[W,H]=pxSize(),ll=inv([S.cx,S.cy]),gw=groundW(),isP=!!PAPERS[S.preset],isR=!!RATIOS[S.preset],isF=S.preset==='free';
@@ -853,7 +854,7 @@ async function renderSheet(dpi){
 const startBusy=()=>{busy=true;cancel=false;$('go').disabled=true;$('pvBtn').disabled=true;show('cancel',true);show('prog',true);$('prog').value=0};
 const endBusy=()=>{busy=false;$('pvBtn').disabled=false;show('cancel',false);show('prog',false);renderDetail()};
 async function doExport(){
-  if(busy)return;startBusy();
+  if(busy||src().noprint)return;startBusy();
   try{
     if(S.fmt==='pdf'&&!window.jspdf)throw new Error('the PDF library did not load (offline?)');
     const{cv,ctx,W,H,p,fail,up,G,cross,inPDF,sh}=await renderSheet(S.dpi),name=fileName();let ext=S.fmt;
@@ -882,7 +883,7 @@ async function doExport(){
 }
 /* Preview: the same render at screen resolution; for PDF the whole page with margin, neatline and margin labels. */
 async function doPreview(){
-  if(busy)return;startBusy();
+  if(busy||src().noprint)return;startBusy();
   try{
     const sh=sheet(),dpi=clamp(Math.floor(1500/(sh.page[0]/25.4)),30,Math.min(S.dpi,150));
     const r=await renderSheet(dpi),pc=$('pvCv'),k=dpi/25.4,pdf=S.fmt==='pdf';

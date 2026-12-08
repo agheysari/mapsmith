@@ -39,7 +39,7 @@ Two browser tools for making maps from online tile sources. They share one list 
   - OruxMaps and Locus: MBTiles. For OruxMaps, copy it into the `oruxmaps/mapfiles` folder.
   - QGIS and ArcGIS: PDF, GeoTIFF, GeoPackage and MBTiles. QGIS reads the zipped JPG's world file but not its `.prj`, so set the layer to EPSG:3857 by hand.
 - An optional credit line can be drawn in the corner of the PDF, GeoTIFF and zipped JPG. The source and its attribution are written into the file's metadata in every case.
-- Limits: 6 000 tiles per download over all zoom levels (300 for OpenStreetMap, 400 for OpenTopoMap). GeoTIFF up to 32 767 px wide; zipped JPG up to 16 384 px a side and 250 megapixels; PDF up to 600 megapixels.
+- Limits: 6 000 tiles per download over all zoom levels (400 for OpenTopoMap). The OpenStreetMap sources can't be downloaded here (see Both tools). GeoTIFF up to 32 767 px wide; zipped JPG up to 16 384 px a side and 250 megapixels; PDF up to 600 megapixels.
 - API keys entered in Map print are used here too.
 - The area starts over Calgary at zoom 14.
 
@@ -49,7 +49,8 @@ Two browser tools for making maps from online tile sources. They share one list 
   - Imagery: Esri (plain, with place names, with roads and names, Clarity), Sentinel-2 cloudless 2016 and 2023 (EOX), USGS (US only).
   - Topographic: Esri World Topo, OpenTopoMap, Esri NatGeo style, USGS Topo (US only), Esri USA Topo Maps.
   - Relief: Esri World Terrain, Hillshade, Shaded Relief, Physical and Ocean; USGS Shaded Relief (US only).
-  - Street and plain: OpenStreetMap (standard, Humanitarian, France), Esri Streets and Light Grey, CARTO Positron, Voyager and Dark Matter.
+  - Street and plain: OpenStreetMap (standard, Humanitarian, France), Esri Streets and Light Grey.
+  - OpenStreetMap standard is for viewing only: its [tile policy](https://operations.osmfoundation.org/policies/tiles/) forbids bulk and offline downloads, so neither tool exports it. OSM France (Humanitarian and France style) [allows prints and screenshots](https://www.openstreetmap.fr/fonds-de-carte/) but its terms don't cover offline downloads, so Map print exports them (up to 300 tiles) and Map export doesn't.
   - With your API key: Google Satellite, Hybrid, Map and Terrain (Google Map Tiles API); MapTiler Topo, Outdoor, Winter, Satellite and Hybrid.
   - Any XYZ tile URL that allows cross-origin requests.
 - A tile missing at the chosen zoom is filled from up to 4 zoom levels above.
@@ -83,7 +84,7 @@ python -m http.server 7996 --bind 127.0.0.1
 - GDAL opens the GeoTIFF, zipped JPG, GeoPackage and MBTiles exports with the correct extent and zoom levels. The files have not yet been tested in Avenza Maps or OruxMaps.
 - A Map print GeoTIFF is uncompressed RGB with the coordinate grid only (no north arrow, scale bar, title, legend or attribution). A rotated sheet is georeferenced with ModelTransformation; otherwise with a tie point and pixel scale.
 - Map print exports are limited by the browser canvas to 16 384 px a side and 250 million pixels. A1 at 300 dpi fits; for A0, use 200 dpi.
-- Map print uses at most 2 500 tiles per export (300 for OpenStreetMap, 400 for OpenTopoMap). Above that, the tile zoom is lowered and the panel says so.
+- Map print uses at most 2 500 tiles per export (300 for OSM Humanitarian and France, 400 for OpenTopoMap). Above that, the tile zoom is lowered and the panel says so.
 - Map data and imagery belong to their providers, as credited on the map and in each file, and each provider's terms of use apply to exports. Please review them before any commercial use.
 
 ## Licence

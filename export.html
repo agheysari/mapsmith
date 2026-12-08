@@ -327,7 +327,8 @@ function renderDetail(){
   $('bigZ').textContent='Zoom '+p.z;$('bigSub').textContent=`${res(p.ground)} per pixel`;
   const t=`${sp(p.W)} × ${sp(p.H)} px (${trim(px/1e6)} megapixels) · ${sp(p.total)} tiles${(S.fmt==='mbt'||S.fmt==='gpkg')&&p.levels.length>1?' over '+p.levels.length+' zoom levels':''} · ${size} · ${res(p.ground)} per pixel at ${trim(Math.abs(p.lat))}°${p.lat<0?'S':'N'} · map now at zoom ${trim(map.getZoom())}`;
   if(+S.z>(s.max??19))w.push(`This source stops at zoom ${s.max}.`);
-  if(p.total>p.cap)w.push(`That is more than ${sp(p.cap)} tiles${s.cap?', this source’s limit':''}. Lower the zoom level or make the area smaller.`);
+  if(s.nodl)w.push(s.nodl);
+  if(!s.nodl&&p.total>p.cap)w.push(`That is more than ${sp(p.cap)} tiles${s.cap?', this source’s limit':''}. Lower the zoom level or make the area smaller.`);
   if(S.fmt==='tif'&&p.W>32767)w.push('Too wide for a GeoTIFF from the browser (32 767 px). Use the PDF, a lower zoom or a narrower area.');
   if(S.fmt==='jpg'&&(p.W>16384||p.H>16384||px>250e6))w.push('Too large for one JPEG from the browser (16 384 px a side, 250 megapixels). Use the PDF, a lower zoom or a smaller area.');
   if(S.fmt==='pdf'&&px>600e6)w.push('Over 600 megapixels: too large to build in the browser. Lower the zoom or split the area.');
@@ -579,7 +580,7 @@ async function makePack(p,s){
 
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 async function doDownload(){
-  if(busy)return;busy=true;cancel=false;$('go').disabled=true;show('cancel',true);show('prog',true);$('prog').value=0;
+  if(busy||src().nodl)return;busy=true;cancel=false;$('go').disabled=true;show('cancel',true);show('prog',true);$('prog').value=0;
   try{
     if(S.fmt==='pdf'&&!window.jspdf)throw new Error('the PDF library did not load (offline?)');
     await prepare(S.src);const s=src();if(s.err)throw new Error(s.err);if(!s.l.length||!s.l[0])throw new Error('this source has no tile URL');
