@@ -135,6 +135,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
     <label class="f"><span>Tile zoom level</span><input id="z" type="number" min="0" max="23" step="1"></label>
     <button id="zp" type="button" aria-label="Zoom level up">+</button>
   </div></div>
+  <div class="row" id="vlabRow"><label class="f wide"><span>Label size on drawn maps</span><select id="vlab"><option value="1">1× (as on a desktop screen)</option><option value="1.5">1.5×</option><option value="2">2× (phones and tablets)</option><option value="3">3×</option><option value="4">4×</option></select></label></div>
   <div class="row"><button id="zShow" type="button">Show this zoom on the map</button><button id="zUse" type="button">Use the map’s zoom</button></div>
   <p id="detail" class="read num"></p>
 
@@ -162,6 +163,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="sources.js"></script>
+<script src="vector.js"></script>
 <script src="support.js"></script>
 <script>
 {
@@ -185,13 +187,13 @@ const RATIOS={'1:1':1,'4:3':4/3,'3:2':1.5,'16:9':16/9,'2:1':2,A:Math.SQRT2,Lette
 const HOME_BOX=[-114.32,50.84,-113.86,51.21];   // the whole of Calgary (city limits, roughly): west, south, east, north
 const DLCAP=6000;                 // tiles per download unless the source sets a lower cap
 const TEST=location.hash==='#test',KEY='mapframe.dl.v1'+(TEST?'.test':'');
-const DEF={box:null,ratio:'free',orient:'land',z:14,src:'esri_img',custom:'',customMax:19,customAttr:'',gkey:'',mtkey:'',fmt:'pdf',jq:'0.88',credit:false,tfmt:'jpg',zDown:3,fname:'',panelW:460,closed:{}};
+const DEF={box:null,ratio:'free',orient:'land',z:14,vlab:2,src:'esri_img',custom:'',customMax:19,customAttr:'',gkey:'',mtkey:'',fmt:'pdf',jq:'0.88',credit:false,tfmt:'jpg',zDown:3,fname:'',panelW:460,closed:{}};
 const S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 if(S.panelW===390)S.panelW=460;   // 390 was the old default width; a width the user dragged to is kept
 // API keys already typed into Map print are reused here.
 try{const o=JSON.parse(localStorage.getItem('mapframe.v1'+(TEST?'.test':''))||'{}');if(!S.gkey&&o.gkey)S.gkey=o.gkey;if(!S.mtkey&&o.mtkey)S.mtkey=o.mtkey}catch(e){}
-if(!SRC[S.src]||SRC[S.src].vec)S.src=DEF.src;
+if(!SRC[S.src])S.src=DEF.src;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* ---------- area: S.box = [x0,y0,x1,y1] in Web Mercator metres ---------- */
@@ -227,18 +229,21 @@ function plan(){
   const levels=[];if(S.fmt==='mbt'||S.fmt==='gpkg')for(let zz=z;zz>=Math.max(0,z-(+S.zDown||0));zz--){const T=2*HALF/2**zz,n=2**zz-1,c=v=>clamp(Math.floor(v),0,n);
     levels.push({z:zz,x0:c((x0+HALF)/T),x1:c((x1+HALF)/T-1e-9),y0:c((HALF-y1)/T),y1:c((HALF-y0)/T-1e-9)})}
   const nm=levels.reduce((a,l)=>a+(l.x1-l.x0+1)*(l.y1-l.y0+1),0);
-  return{z,r,px0,py0,W,H,tx0,tx1,ty0,ty1,levels,nm,nt:(S.fmt==='mbt'||S.fmt==='gpkg')?nm:nt,total:((S.fmt==='mbt'||S.fmt==='gpkg')?nm:nt)*Math.max(1,s.l.length),cap:Math.min((!forced()&&s.cap)||DLCAP,DLCAP),
+  let vec=null;if(s.vec){const pr=+S.vlab||2,nv=(levels.length?levels.map(l=>l.z):[z]).reduce((a,zz)=>{const vz=clamp(Math.floor(zz-1-Math.log2(pr)),0,14),T=2*HALF/2**vz,n=2**vz-1,c=v=>clamp(Math.floor(v),0,n);
+    return a+(c((x1+HALF)/T)-c((x0+HALF)/T)+1)*(c((HALF-y0)/T)-c((HALF-y1)/T)+1)},0);vec={pr,zm:z-1-Math.log2(pr),nv}}
+  return{z,r,px0,py0,W,H,tx0,tx1,ty0,ty1,levels,nm,nt:(S.fmt==='mbt'||S.fmt==='gpkg')?nm:nt,total:((S.fmt==='mbt'||S.fmt==='gpkg')?nm:nt)*Math.max(1,s.l.length),cap:s.vec?20000:Math.min((!forced()&&s.cap)||DLCAP,DLCAP),vec,
     ground:r*Math.cos(lat*D2R),lat,bounds:[px0*r-HALF,HALF-py1*r,px1*r-HALF,HALF-py0*r]};
 }
 
 /* ---------- map and overlay ---------- */
 const map=L.map('map',{maxZoom:21,zoomSnap:0.25});
-let base=[];
+let base=[],baseTok=0;
 async function setBase(){
   await prepare(S.src);
   base.forEach(l=>map.removeLayer(l));base=[];
-  const s=src();renderSrcNote();
-  base=s.l.filter(Boolean).map(u=>L.tileLayer(u,{maxNativeZoom:s.max,maxZoom:21,attribution:esc(s.a),subdomains:'abc'}).addTo(map));
+  const s=src(),tok=++baseTok;renderSrcNote();
+  if(s.vec){try{const l=await vecLeaflet(s,esc(s.a));if(tok===baseTok)base=[l.addTo(map)]}catch(e){if(tok===baseTok)$('srcNote').innerHTML=`<span class="warn">${esc(e.message)}</span>`}}
+  else base=s.l.filter(Boolean).map(u=>L.tileLayer(u,{maxNativeZoom:s.max,maxZoom:21,attribution:esc(s.a),subdomains:'abc'}).addTo(map));
   renderPanel();
 }
 const ov=document.createElementNS(NS,'svg');ov.id='ov';map.getContainer().appendChild(ov);
@@ -306,7 +311,7 @@ const boxLL=()=>{const a=merc.inv([S.box[0],S.box[1]]),b=merc.inv([S.box[2],S.bo
 const zoomTo=()=>map.fitBounds(boxLL(),{padding:[60,60]});
 
 /* ---------- panel ---------- */
-const groups={};Object.entries(SRC).forEach(([k,v])=>{if(v.vec)return;(groups[v.g]=groups[v.g]||[]).push(`<option value="${k}">${esc(v.n)}</option>`)});
+const groups={};Object.entries(SRC).forEach(([k,v])=>{(groups[v.g]=groups[v.g]||[]).push(`<option value="${k}">${esc(v.n)}</option>`)});
 $('src').innerHTML=Object.entries(groups).map(([g,o])=>`<optgroup label="${esc(g)}">${o.join('')}</optgroup>`).join('');
 const show=(id,on)=>$(id).classList.toggle('hidden',!on);
 const press=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
@@ -316,6 +321,7 @@ function renderSrcNote(){
   show('gkeyRow',k==='google');show('mtkeyRow',k==='maptiler');show('customRow',S.src==='custom');
   const msg=k==='google'?'Uses Google’s Map Tiles API with your key; every tile counts against your quota. Google’s terms limit saving or exporting its imagery outside Google products, so check your use is allowed.'
     :k==='maptiler'?'Every tile counts against your MapTiler quota. Check your plan covers commercial use.'
+    :SRC[S.src]&&SRC[S.src].vec?(v=>'Drawn in your browser from OpenFreeMap’s OpenStreetMap data'+(v.sat?' over Esri World Imagery':'')+(v.ct?', with contours'+(v.hs?' and hillshade':'')+' from Mapterhorn elevation data':''))(SRC[S.src].vec)+'. Each tile is drawn at the chosen zoom, so text stays sharp; set the label size below. OpenFreeMap allows up to 3 000 of its tiles per download.'
     :S.src.startsWith('s2_')?'EOX licenses Sentinel-2 cloudless 2018 and later for non-commercial use only.':'';
   $('srcNote').innerHTML=(s.err?`<span class="warn">${esc(s.err)}</span><br>`:'')+esc(msg);
 }
@@ -327,13 +333,15 @@ function renderDetail(){
     :`${S.fmt==='gpkg'?'GeoPackage':'MBTiles'} up to about ${mb(p.nm*65536*(S.tfmt==='png'?1.6:bpp))}, zoom ${p.levels.at(-1).z} to ${p.z} (imagery; street maps come out smaller)`;
   $('bigZ').textContent='Zoom '+p.z;$('bigSub').textContent=`${res(p.ground)} per pixel`;
   const t=`${sp(p.W)} × ${sp(p.H)} px (${trim(px/1e6)} megapixels) · ${sp(p.total)} tiles${(S.fmt==='mbt'||S.fmt==='gpkg')&&p.levels.length>1?' over '+p.levels.length+' zoom levels':''} · ${size} · ${res(p.ground)} per pixel at ${trim(Math.abs(p.lat))}°${p.lat<0?'S':'N'} · map now at zoom ${trim(map.getZoom())}`;
+  if(p.vec&&p.vec.nv>3000&&!forced())w.push(`That needs about ${sp(p.vec.nv)} OpenFreeMap tiles; OpenFreeMap allows 3 000 per download. Lower the zoom, use larger labels or make the area smaller.`);
   if(+S.z>(s.max??19))w.push(`This source stops at zoom ${s.max}.`);
   if(s.nodl&&!forced())w.push(s.nodl);
   if(!(s.nodl&&!forced())&&p.total>p.cap)w.push(`That is more than ${sp(p.cap)} tiles${s.cap&&!forced()?', this source’s limit':''}. Lower the zoom level or make the area smaller.`);
   if(S.fmt==='tif'&&p.W>32767)w.push('Too wide for a GeoTIFF from the browser (32 767 px). Use the PDF, a lower zoom or a narrower area.');
   if(S.fmt==='jpg'&&(p.W>CMAX||p.H>CMAX||px>CAREA))w.push('Too large for one JPEG from the browser (32 767 px a side, 268 megapixels). Use the PDF, a lower zoom or a smaller area.');
   if(S.fmt==='pdf'&&px>600e6)w.push('Over 600 megapixels: too large to build in the browser. Lower the zoom or split the area.');
-  $('detail').innerHTML=esc(t)+w.map(x=>`<br><span class="warn">${esc(x)}</span>`).join('');
+  const vt=p.vec?`Drawn in the browser · labels ${trim(p.vec.pr)}× · detail of web map zoom ${trim(p.vec.zm+1)} · about ${sp(p.vec.nv)} OpenFreeMap tiles · `:'';
+  $('detail').innerHTML=esc(vt+t)+w.map(x=>`<br><span class="warn">${esc(x)}</span>`).join('');
   $('go').disabled=busy||w.some(x=>!x.startsWith('This source stops'))||!!s.err;
 }
 function renderPanel(){
@@ -342,7 +350,7 @@ function renderPanel(){
   setv('bn',+b[1].toFixed(6));setv('bs',+a[1].toFixed(6));setv('bw',+a[0].toFixed(6));setv('be',+b[0].toFixed(6));
   $('areaRead').textContent=`${fmtLen((x1-x0)*cl)} × ${fmtLen((y1-y0)*cl)} on the ground`;
   setv('src',S.src);setv('custom',S.custom);setv('customMax',S.customMax);setv('customAttr',S.customAttr);setv('gkey',S.gkey);setv('mtkey',S.mtkey);renderSrcNote();
-  const s=src();$('z').max=s.max??19;setv('z',S.z);
+  const s=src();$('z').max=s.max??19;setv('z',S.z);show('vlabRow',!!s.vec);setv('vlab',String(S.vlab));
   press('fmt',S.fmt);const pk=(S.fmt==='mbt'||S.fmt==='gpkg');show('qF',S.fmt==='pdf'||S.fmt==='jpg'||pk&&S.tfmt==='jpg');show('mbtRow',pk);show('creditF',!pk);$('fmtNote').textContent=FMTNOTE[S.fmt];setv('tfmt',S.tfmt);
   const zz=plan().z;$('zDown').innerHTML=Array.from({length:Math.min(zz,10)+1},(_,i)=>`<option value="${i}">${i?`Zoom ${zz-i} (${i} level${i>1?'s':''} down)`:`Zoom ${zz} only`}</option>`).join('');$('zDown').value=String(Math.min(+S.zDown||0,zz));setv('jq',S.jq);$('credit').checked=!!S.credit;setv('fname',S.fname);$('fname').placeholder=defName();
   $('go').textContent='Download '+{pdf:'PDF',tif:'GeoTIFF',jpg:'zip',mbt:'MBTiles',gpkg:'GeoPackage'}[S.fmt];
@@ -367,6 +375,7 @@ on('src','change',async()=>{S.src=$('src').value;save();await setBase();draw()})
 ['gkey','mtkey'].forEach(id=>on(id,'change',async()=>{S[id]=$(id).value.trim();delete RT[S.src];save();await setBase();draw()}));
 const setZ=z=>{S.z=clamp(Math.round(z),0,src().max??19);refresh()};
 on('z','change',()=>setZ(+$('z').value||0));
+on('vlab','change',()=>{S.vlab=+$('vlab').value||2;save();renderDetail()});
 on('zm','click',()=>setZ(S.z-1));on('zp','click',()=>setZ(S.z+1));
 on('zShow','click',()=>map.setView(boxLL().getCenter(),plan().z));
 on('zUse','click',()=>setZ(map.getZoom()));
@@ -411,7 +420,28 @@ function drawTile(ctx,r,x,y,ox,oy){
 }
 /* Fetch and draw every tile (all layers, in order) touching the window [ox,ox+w) × [oy,oy+h) of the zoom-z pixel grid. */
 let done=0,fail=0,up=0;
+/* Drawn sources: the zoom-z pixel grid is drawn in blocks of VB × VB px with MapLibre and kept until no later piece needs them.
+   Pixel ratio pr = label size: at pr 2 text is twice as many pixels, and the detail is that of one zoom lower, like a high-DPI tile. */
+const VB=2048,VM=256;let VR=null,VC=new Map();
+async function vblock(z,bx,by){
+  const k=z+','+bx+','+by;if(VC.has(k))return VC.get(k);
+  const pr=+S.vlab||2,css=4*Math.ceil((VB+2*VM)/(4*pr)),r=mpp(z),ll=merc.inv([(bx+0.5)*VB*r-HALF,HALF-(by+0.5)*VB*r]);
+  const c=await VR.shot(ll[0],ll[1],z-1-Math.log2(pr),css,pr),sw=VB*c.width/(css*pr),o=document.createElement('canvas');o.width=o.height=VB;
+  o.getContext('2d').drawImage(c,(c.width-sw)/2,(c.height-sw)/2,sw,sw,0,0,VB,VB);c.width=c.height=0;VC.set(k,o);return o;
+}
+function vdrop(test){for(const[k,c]of VC){const[z,bx,by]=k.split(',').map(Number);if(test(z,bx,by)){c.width=c.height=0;VC.delete(k)}}}
+async function vfill(ctx,p,ox,oy,w,h){
+  vdrop((z,bx,by)=>z!==p.z||(by+1)*VB<=oy);
+  for(let by=Math.floor(oy/VB);by*VB<oy+h;by++)for(let bx=Math.floor(ox/VB);bx*VB<ox+w;bx++){
+    if(cancel)throw new Error('cancelled');
+    const c=await vblock(p.z,bx,by);ctx.drawImage(c,bx*VB-ox,by*VB-oy);
+    const iw=Math.min(ox+w,(bx+1)*VB)-Math.max(ox,bx*VB),ih=Math.min(oy+h,(by+1)*VB)-Math.max(oy,by*VB);
+    done+=iw*ih/65536;$('prog').value=done/p.total;status(`Drawing the map: ${Math.min(100,Math.round(100*done/p.total))}%`);
+    if(bx*VB>=ox&&(bx+1)*VB<=ox+w&&by*VB>=oy&&(by+1)*VB<=oy+h){c.width=c.height=0;VC.delete(p.z+','+bx+','+by)}   // wholly inside: no later piece needs it
+  }
+}
 async function fill(ctx,p,s,ox,oy,w,h,keep){
+  if(s.vec)return vfill(ctx,p,ox,oy,w,h);
   const xs=[Math.floor(ox/256),Math.floor((ox+w-1)/256)],ys=[Math.floor(oy/256),Math.floor((oy+h-1)/256)],todo=[];
   for(let y=ys[0];y<=ys[1];y++)for(let x=xs[0];x<=xs[1];x++)todo.push([x,y]);
   await pool(todo,8,async([x,y])=>{
@@ -560,7 +590,18 @@ async function makePack(p,s){
   const png=S.tfmt==='png',q=+S.jq||0.88,ti=(gp?gpkgSchema:mbtSchema)(db,p,s,png);
   try{
     db.run('BEGIN');
-    for(const L of p.levels){
+    if(s.vec)for(const L of p.levels){
+      vdrop(()=>true);
+      for(let y=L.y0;y<=L.y1;y++){vdrop((z,bx,by)=>(by+1)*VB<=y*256);for(let x=L.x0;x<=L.x1;x++){
+        if(cancel)throw new Error('cancelled');
+        const c=await vblock(L.z,Math.floor(x*256/VB),Math.floor(y*256/VB)),[cv,ctx]=canvas(256,256);
+        ctx.drawImage(c,x*256%VB,y*256%VB,256,256,0,0,256,256);
+        const b=await new Promise(ok=>cv.toBlob(ok,png?'image/png':'image/jpeg',q));if(!b)throw new Error('tile encoding failed');
+        ti.run([L.z,x,gp?y:2**L.z-1-y,new Uint8Array(await b.arrayBuffer())]);
+        done++;$('prog').value=done/p.total;status(`Drawing tiles: ${sp(done)} of ${sp(p.total)}, zoom ${L.z}`);
+      }}
+    }
+    else for(const L of p.levels){
       const todo=[];for(let y=L.y0;y<=L.y1;y++)for(let x=L.x0;x<=L.x1;x++)todo.push([x,y]);
       await pool(todo,8,async([x,y])=>{
         const rs=await Promise.all(s.l.map(tpl=>fetchTile(tpl,L.z,x,y)));
@@ -584,9 +625,10 @@ async function doDownload(){
   if(busy||(src().nodl&&!forced()))return;busy=true;cancel=false;$('go').disabled=true;show('cancel',true);show('prog',true);$('prog').value=0;
   try{
     if(S.fmt==='pdf'&&!window.jspdf)throw new Error('the PDF library did not load (offline?)');
-    await prepare(S.src);const s=src();if(s.err)throw new Error(s.err);if(!s.l.length||!s.l[0])throw new Error('this source has no tile URL');
+    await prepare(S.src);const s=src();if(s.err)throw new Error(s.err);if(!s.vec&&(!s.l.length||!s.l[0]))throw new Error('this source has no tile URL');
     const p=plan();await googleAttr(p.z);
     done=fail=up=0;parents=new Map();
+    if(s.vec){status('Loading the map drawing library…');VR=await vecRenderer(s,+S.vlab||2);VC=new Map()}
     const blob=await({pdf:makePDF,tif:makeTIFF,jpg:makeJPG,mbt:makePack,gpkg:makePack}[S.fmt])(p,src()),ext={pdf:'pdf',tif:'tif',jpg:'zip',mbt:'mbtiles',gpkg:'gpkg'}[S.fmt];
     parents=new Map();
     if(fail===p.total)throw new Error('no tiles loaded. The source may not allow downloads (no CORS), the key or URL may be wrong, or you are offline');
@@ -594,7 +636,7 @@ async function doDownload(){
     status(`Saved ${fileName()}.${ext} · ${(S.fmt==='mbt'||S.fmt==='gpkg')?`${sp(p.nm)} tiles, zoom ${p.levels.at(-1).z} to ${p.z}`:`${sp(p.W)} × ${sp(p.H)} px · zoom ${p.z}`} · ${mb(blob.size)}${up?` · ${sp(up)} tiles filled from coarser zooms`:''}${fail?` · ${sp(fail)} tiles failed and are left white`:''}`);
     if(window.coffee)coffee();
   }catch(e){status(e.message==='cancelled'?'Download cancelled.':'Download failed: '+e.message)}
-  finally{busy=false;show('cancel',false);show('prog',false);renderDetail()}
+  finally{if(VR){VR.remove();VR=null}vdrop(()=>true);busy=false;show('cancel',false);show('prog',false);renderDetail()}
 }
 on('go','click',doDownload);
 on('cancel','click',()=>{cancel=true});

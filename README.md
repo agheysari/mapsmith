@@ -41,6 +41,7 @@ Two browser tools for making maps from online tile sources. They share one list 
   - Avenza Maps: PDF, GeoTIFF and zipped JPG; GeoPackage on a Pro plan. Avenza does not list MBTiles.
   - OruxMaps and Locus: MBTiles. For OruxMaps, copy it into the `oruxmaps/mapfiles` folder.
   - QGIS and ArcGIS: PDF, GeoTIFF, GeoPackage and MBTiles. QGIS reads the zipped JPG's world file but not its `.prj`, so set the layer to EPSG:3857 by hand.
+- Drawn sources (see Map print) work here too. Each tile is drawn at the chosen zoom, so text stays sharp. Label size sets how many pixels the text takes: 1× looks like a desktop web map, 2× suits phones and tablets, and the detail is then that of one zoom lower, as with high-DPI tiles. The 3 000-tile OpenFreeMap rule applies to the whole download, all zoom levels included.
 - An optional credit line can be drawn in the corner of the PDF, GeoTIFF and zipped JPG. The source and its attribution are written into the file's metadata in every case.
 - Limits: 6 000 tiles per download over all zoom levels (400 for OpenTopoMap). The OpenStreetMap sources can't be downloaded here (see Both tools). GeoTIFF up to 32 767 px wide; zipped JPG up to 32 767 px a side and 268 megapixels; PDF up to 600 megapixels.
 - API keys entered in Map print are used here too.
@@ -56,7 +57,7 @@ Two browser tools for making maps from online tile sources. They share one list 
   - OpenStreetMap standard is for viewing only: its [tile policy](https://operations.osmfoundation.org/policies/tiles/) forbids bulk and offline downloads, so neither tool exports it. OSM France (Humanitarian and France style) [allows prints and screenshots](https://www.openstreetmap.fr/fonds-de-carte/) but its terms don't cover offline downloads, so Map print exports them (up to 300 tiles) and Map export doesn't.
   - With your API key: Google Satellite, Hybrid, Map and Terrain (Google Map Tiles API); MapTiler Topo, Outdoor, Winter, Satellite and Hybrid.
   - Any XYZ tile URL that allows cross-origin requests.
-  - Drawn in the browser (Map print only): OpenFreeMap topo (Liberty with hillshade, contours and peaks), Liberty, Bright and Positron; Esri imagery with OpenFreeMap roads and labels, with or without contours. Map data © OpenMapTiles and OpenStreetMap contributors through OpenFreeMap; elevation from [Mapterhorn](https://mapterhorn.com/attribution). The libraries (MapLibre GL 5 from cdnjs; maplibre-gl-leaflet and maplibre-contour from jsDelivr) load only when one of these sources is chosen.
+  - Drawn in the browser: OpenFreeMap topo (Liberty with hillshade, contours and peaks), Liberty, Bright and Positron; Esri imagery with OpenFreeMap roads and labels, with or without contours. Map data © OpenMapTiles and OpenStreetMap contributors through OpenFreeMap; elevation from [Mapterhorn](https://mapterhorn.com/attribution). The libraries (MapLibre GL 5 from cdnjs; maplibre-gl-leaflet and maplibre-contour from jsDelivr) load only when one of these sources is chosen.
 - A tile missing at the chosen zoom is filled from up to 4 zoom levels above.
 - Click a panel heading to collapse or expand that section. Drag the divider to resize the panel, double-click it to reset, or use the arrow keys when it has focus.
 - Settings, including API keys, are saved in the browser's localStorage. Reset settings restores the defaults and keeps API keys.
