@@ -530,7 +530,7 @@ function renderSrcNote(){
   const msg=k==='google'?'Uses Google’s Map Tiles API with your key; every tile counts against your quota. Google’s terms limit saving or exporting its imagery outside Google products, so check your use is allowed.'
     :k==='maptiler'?'Every tile counts against your MapTiler quota. Check your plan covers commercial use.'
     :S.src.startsWith('s2_')?'EOX licenses Sentinel-2 cloudless 2018 and later for non-commercial use only.'
-    :SRC[S.src]&&SRC[S.src].vec?'Drawn in your browser from OpenFreeMap’s OpenStreetMap data'+(SRC[S.src].vec.topo?', with hillshade and contours from Mapterhorn elevation data':'')+'. Text and lines stay sharp at any dpi; set the text size below.':'';
+    :SRC[S.src]&&SRC[S.src].vec?(v=>'Drawn in your browser from OpenFreeMap’s OpenStreetMap data'+(v.sat?' over Esri World Imagery':'')+(v.ct?', with contours'+(v.hs?' and hillshade':'')+' from Mapterhorn elevation data':''))(SRC[S.src].vec)+'. Text and lines stay sharp at any dpi; set the text size below.':'';
   n.innerHTML=(s.err?`<span class="warn">${esc(s.err)}</span><br>`:'')+esc(msg);
 }
 function setv(id,v){const e=$(id);if(e&&document.activeElement!==e&&e.value!==String(v))e.value=v}
@@ -708,7 +708,7 @@ function drawTile(ctx,r,t){
 /* Drawn sources: the sheet's tiles are drawn in blocks of K×K by an off-screen MapLibre map, with a margin so labels
    near a block edge are placed the same way on both sides, then each tile is warped into the frame like a fetched tile. */
 async function drawVector(ctx,p,s,onTile){
-  const R=await vecRenderer(s),v=p.vec,K=6,M=Math.max(1,Math.round(256/v.pr)),T=2*HALF/2**p.z,ch=new Map();
+  const v=p.vec,R=await vecRenderer(s,v.pr),K=6,M=Math.max(1,Math.round(256/v.pr)),T=2*HALF/2**p.z,ch=new Map();
   p.tiles.forEach(t=>{const k=Math.floor(t.x/K)+','+Math.floor(t.y/K);if(!ch.has(k))ch.set(k,[]);ch.get(k).push(t)});
   try{for(const[k,ts]of ch){
     if(cancel)throw new Error('cancelled');
