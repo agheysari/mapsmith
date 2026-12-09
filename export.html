@@ -191,7 +191,7 @@ try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 if(S.panelW===390)S.panelW=460;   // 390 was the old default width; a width the user dragged to is kept
 // API keys already typed into Map print are reused here.
 try{const o=JSON.parse(localStorage.getItem('mapframe.v1'+(TEST?'.test':''))||'{}');if(!S.gkey&&o.gkey)S.gkey=o.gkey;if(!S.mtkey&&o.mtkey)S.mtkey=o.mtkey}catch(e){}
-if(!SRC[S.src])S.src=DEF.src;
+if(!SRC[S.src]||SRC[S.src].vec)S.src=DEF.src;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* ---------- area: S.box = [x0,y0,x1,y1] in Web Mercator metres ---------- */
@@ -203,6 +203,7 @@ if(!Array.isArray(S.box)||S.box.length!==4||!S.box.every(isFinite)){const a=merc
 
 /* ---------- source ---------- */
 const prepare=k=>prepareSrc(k,S.gkey,S.mtkey);
+let forced=()=>false;
 function src(){
   if(S.src==='custom')return{n:'Custom',l:[S.custom||''],max:clamp(+S.customMax||19,0,23),a:S.customAttr||'Custom tiles'};
   const s=SRC[S.src];if(!s.key)return s;
@@ -226,7 +227,7 @@ function plan(){
   const levels=[];if(S.fmt==='mbt'||S.fmt==='gpkg')for(let zz=z;zz>=Math.max(0,z-(+S.zDown||0));zz--){const T=2*HALF/2**zz,n=2**zz-1,c=v=>clamp(Math.floor(v),0,n);
     levels.push({z:zz,x0:c((x0+HALF)/T),x1:c((x1+HALF)/T-1e-9),y0:c((HALF-y1)/T),y1:c((HALF-y0)/T-1e-9)})}
   const nm=levels.reduce((a,l)=>a+(l.x1-l.x0+1)*(l.y1-l.y0+1),0);
-  return{z,r,px0,py0,W,H,tx0,tx1,ty0,ty1,levels,nm,nt:(S.fmt==='mbt'||S.fmt==='gpkg')?nm:nt,total:((S.fmt==='mbt'||S.fmt==='gpkg')?nm:nt)*Math.max(1,s.l.length),cap:Math.min(s.cap||DLCAP,DLCAP),
+  return{z,r,px0,py0,W,H,tx0,tx1,ty0,ty1,levels,nm,nt:(S.fmt==='mbt'||S.fmt==='gpkg')?nm:nt,total:((S.fmt==='mbt'||S.fmt==='gpkg')?nm:nt)*Math.max(1,s.l.length),cap:Math.min((!forced()&&s.cap)||DLCAP,DLCAP),
     ground:r*Math.cos(lat*D2R),lat,bounds:[px0*r-HALF,HALF-py1*r,px1*r-HALF,HALF-py0*r]};
 }
 
@@ -305,7 +306,7 @@ const boxLL=()=>{const a=merc.inv([S.box[0],S.box[1]]),b=merc.inv([S.box[2],S.bo
 const zoomTo=()=>map.fitBounds(boxLL(),{padding:[60,60]});
 
 /* ---------- panel ---------- */
-const groups={};Object.entries(SRC).forEach(([k,v])=>{(groups[v.g]=groups[v.g]||[]).push(`<option value="${k}">${esc(v.n)}</option>`)});
+const groups={};Object.entries(SRC).forEach(([k,v])=>{if(v.vec)return;(groups[v.g]=groups[v.g]||[]).push(`<option value="${k}">${esc(v.n)}</option>`)});
 $('src').innerHTML=Object.entries(groups).map(([g,o])=>`<optgroup label="${esc(g)}">${o.join('')}</optgroup>`).join('');
 const show=(id,on)=>$(id).classList.toggle('hidden',!on);
 const press=(id,v)=>$(id).querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
@@ -327,10 +328,10 @@ function renderDetail(){
   $('bigZ').textContent='Zoom '+p.z;$('bigSub').textContent=`${res(p.ground)} per pixel`;
   const t=`${sp(p.W)} × ${sp(p.H)} px (${trim(px/1e6)} megapixels) · ${sp(p.total)} tiles${(S.fmt==='mbt'||S.fmt==='gpkg')&&p.levels.length>1?' over '+p.levels.length+' zoom levels':''} · ${size} · ${res(p.ground)} per pixel at ${trim(Math.abs(p.lat))}°${p.lat<0?'S':'N'} · map now at zoom ${trim(map.getZoom())}`;
   if(+S.z>(s.max??19))w.push(`This source stops at zoom ${s.max}.`);
-  if(s.nodl)w.push(s.nodl);
-  if(!s.nodl&&p.total>p.cap)w.push(`That is more than ${sp(p.cap)} tiles${s.cap?', this source’s limit':''}. Lower the zoom level or make the area smaller.`);
+  if(s.nodl&&!forced())w.push(s.nodl);
+  if(!(s.nodl&&!forced())&&p.total>p.cap)w.push(`That is more than ${sp(p.cap)} tiles${s.cap&&!forced()?', this source’s limit':''}. Lower the zoom level or make the area smaller.`);
   if(S.fmt==='tif'&&p.W>32767)w.push('Too wide for a GeoTIFF from the browser (32 767 px). Use the PDF, a lower zoom or a narrower area.');
-  if(S.fmt==='jpg'&&(p.W>16384||p.H>16384||px>250e6))w.push('Too large for one JPEG from the browser (16 384 px a side, 250 megapixels). Use the PDF, a lower zoom or a smaller area.');
+  if(S.fmt==='jpg'&&(p.W>CMAX||p.H>CMAX||px>CAREA))w.push('Too large for one JPEG from the browser (32 767 px a side, 268 megapixels). Use the PDF, a lower zoom or a smaller area.');
   if(S.fmt==='pdf'&&px>600e6)w.push('Over 600 megapixels: too large to build in the browser. Lower the zoom or split the area.');
   $('detail').innerHTML=esc(t)+w.map(x=>`<br><span class="warn">${esc(x)}</span>`).join('');
   $('go').disabled=busy||w.some(x=>!x.startsWith('This source stops'))||!!s.err;
@@ -580,7 +581,7 @@ async function makePack(p,s){
 
 function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 async function doDownload(){
-  if(busy||src().nodl)return;busy=true;cancel=false;$('go').disabled=true;show('cancel',true);show('prog',true);$('prog').value=0;
+  if(busy||(src().nodl&&!forced()))return;busy=true;cancel=false;$('go').disabled=true;show('cancel',true);show('prog',true);$('prog').value=0;
   try{
     if(S.fmt==='pdf'&&!window.jspdf)throw new Error('the PDF library did not load (offline?)');
     await prepare(S.src);const s=src();if(s.err)throw new Error(s.err);if(!s.l.length||!s.l[0])throw new Error('this source has no tile URL');
