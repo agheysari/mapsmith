@@ -5,3 +5,5 @@ Thumbs.db
 *.zip
 *.gpkg
 *.mbtiles
+*.kml
+*.kmz

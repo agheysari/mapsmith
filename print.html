@@ -181,6 +181,9 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   <div class="row"><button id="preview" type="button">Show this zoom on the map</button></div>
   <p id="detail" class="read num"></p>
 
+  <h2>Overlay (KML/KMZ)</h2>
+  <div id="kml"></div>
+
   <h2>Sheet layout</h2>
   <p id="tifNote" class="read">A GeoTIFF gets only the coordinate grid from this section. The other items are not drawn on it.</p>
   <div class="row">
@@ -249,6 +252,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 <script src="sources.js"></script>
 <script src="vector.js"></script>
 <script src="support.js"></script>
+<script src="overlay.js"></script>
 <script>
 {
 const D2R=Math.PI/180,RE=6378137,HALF=Math.PI*RE,NS='http://www.w3.org/2000/svg',MIN=5;
@@ -881,6 +885,7 @@ async function renderSheet(dpi){
   if(fail===total)throw new Error('no tiles loaded. The source may not allow exports (no CORS), the key or URL may be wrong, or you are offline');
   const sh=sheet(),G=S.grid!=='off'?gridSpec():null,occ=[];
   if(G)drawGridLines(ctx,W,H,G,dpi);
+  {const tp=toPxF(W,H);await OV.draw(ctx,(la,lo)=>tp(fwd([lo,la])),dpi/96)}   // ticked KML/KMZ items
   if(S.fmt!=='tif')furniture(ctx,W,H,s,occ,dpi);
   const cross=G?gridCross(G,600,toPxF(W,H)):[],inPDF=!!G&&pdfGridFits(sh);
   if(G&&!inPDF)drawGridTicks(ctx,W,H,G,cross,occ,dpi);
@@ -974,6 +979,7 @@ setPW(S.panelW||460);setFrameCol(S.frameCol||'#ff7a00');$('frameCol').value=S.fr
 setBase();renderLeg();
 map.fitBounds(L.latLngBounds(outline(4).map(toLL)),{padding:[70,70]});
 refresh();
+const OV=mapsmithOverlay(map,$('kml'));
 window.__mf={S,plan,pxSize,extentJSON,tiff,affine,furniture,src};
 }
 </script>

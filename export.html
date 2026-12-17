@@ -129,6 +129,9 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
   <div class="row" id="mtkeyRow"><label class="f wide"><span>MapTiler API key</span><input id="mtkey" type="password" autocomplete="off" spellcheck="false"></label></div>
   <p id="srcNote" class="read"></p>
 
+  <h2>Overlay (KML/KMZ)</h2>
+  <div id="kml"></div>
+
   <h2>Zoom level</h2>
   <div class="row"><div class="zrow">
     <button id="zm" type="button" aria-label="Zoom level down">−</button>
@@ -165,6 +168,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
 <script src="sources.js"></script>
 <script src="vector.js"></script>
 <script src="support.js"></script>
+<script src="overlay.js"></script>
 <script>
 {
 const D2R=Math.PI/180,RE=6378137,HALF=Math.PI*RE,NS='http://www.w3.org/2000/svg';
@@ -457,6 +461,8 @@ function credit(ctx,s,W,H,dx,dy){   // drawn in whole-image pixel coordinates, s
   const t=s.a,w=ctx.measureText(t).width+12,h=18,x=W-w-4,y=H-h-4;
   ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillRect(x,y,w,h);ctx.fillStyle='#13242e';ctx.fillText(t,x+6,y+h/2+1);ctx.restore();
 }
+/* Ticked KML/KMZ items on a piece whose top-left is global pixel (ox, oy) at zoom z. */
+const ovDraw=(ctx,z,ox,oy)=>{const r=2*HALF/(256*2**z);return OV.draw(ctx,(la,lo)=>{const[X,Y]=merc.fwd([lo,la]);return[(X+HALF)/r-ox,(HALF-Y)/r-oy]},1)};
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(!x)throw new Error('the browser could not make a canvas this large');x.fillStyle='#fff';x.fillRect(0,0,w,h);return[c,x]};
 function wktMerc(){
   const g='GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
@@ -472,6 +478,7 @@ async function makePDF(p,s){
     const ax=Math.max(p.px0,tx*256),ay=Math.max(p.py0,ty*256),bx=Math.min(p.px0+p.W,(tx+CT)*256),by=Math.min(p.py0+p.H,(ty+CT)*256);
     const[cv,ctx]=canvas(bx-ax,by-ay);
     await fill(ctx,p,s,ax,ay,bx-ax,by-ay);
+    await ovDraw(ctx,p.z,ax,ay);
     if(S.credit)credit(ctx,s,p.W,p.H,ax-p.px0,ay-p.py0);
     status('Encoding image…');await tick();
     const blob=await new Promise(r=>cv.toBlob(r,'image/jpeg',q));if(!blob)throw new Error('JPEG encoding failed');
@@ -495,6 +502,7 @@ async function makeTIFF(p,s){
     const oy=p.py0+i*RPS,h=Math.min(RPS,p.py0+p.H-oy),[cv,ctx]=canvas(p.W,h);
     const firstRow=Math.floor(oy/256);for(const k of keep.keys())if(+k.split(',')[1]<firstRow)keep.delete(k);
     await fill(ctx,p,s,p.px0,oy,p.W,h,keep);
+    await ovDraw(ctx,p.z,p.px0,oy);
     if(S.credit)credit(ctx,s,p.W,p.H,0,i*RPS);
     const d=ctx.getImageData(0,0,p.W,h).data,rgb=new Uint8Array(p.W*h*3);
     for(let j=0,k=0;j<d.length;j+=4){rgb[k++]=d[j];rgb[k++]=d[j+1];rgb[k++]=d[j+2]}
@@ -541,6 +549,7 @@ function zip(files){
 async function makeJPG(p,s){
   const[cv,ctx]=canvas(p.W,p.H);
   await fill(ctx,p,s,p.px0,p.py0,p.W,p.H);
+  await ovDraw(ctx,p.z,p.px0,p.py0);
   if(S.credit)credit(ctx,s,p.W,p.H,0,0);
   status('Encoding image…');await tick();
   const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',+S.jq||0.88));cv.width=cv.height=0;
@@ -596,6 +605,7 @@ async function makePack(p,s){
         if(cancel)throw new Error('cancelled');
         const c=await vblock(L.z,Math.floor(x*256/VB),Math.floor(y*256/VB)),[cv,ctx]=canvas(256,256);
         ctx.drawImage(c,x*256%VB,y*256%VB,256,256,0,0,256,256);
+        await ovDraw(ctx,L.z,x*256,y*256);
         const b=await new Promise(ok=>cv.toBlob(ok,png?'image/png':'image/jpeg',q));if(!b)throw new Error('tile encoding failed');
         ti.run([L.z,x,gp?y:2**L.z-1-y,new Uint8Array(await b.arrayBuffer())]);
         done++;$('prog').value=done/p.total;status(`Drawing tiles: ${sp(done)} of ${sp(p.total)}, zoom ${L.z}`);
@@ -609,6 +619,7 @@ async function makePack(p,s){
         if(!rs.some(Boolean))return;   // nothing at all for this tile: leave it out
         const[cv,ctx]=canvas(256,256);if(png)ctx.clearRect(0,0,256,256);
         rs.forEach(r=>{if(r)drawTile(ctx,r,x,y,x*256,y*256)});
+        await ovDraw(ctx,L.z,x*256,y*256);
         const b=await new Promise(ok=>cv.toBlob(ok,png?'image/png':'image/jpeg',q));if(!b)throw new Error('tile encoding failed');
         ti.run([L.z,x,gp?y:2**L.z-1-y,new Uint8Array(await b.arrayBuffer())]);
       });
@@ -669,6 +680,7 @@ setPW(S.panelW||460);
 map.fitBounds(boxLL(),{padding:[60,60],animate:false});
 setBase().then(refresh);
 refresh();
+const OV=mapsmithOverlay(map,$('kml'));
 window.__dl={S,plan,makePDF,makeTIFF,src};
 }
 </script>
